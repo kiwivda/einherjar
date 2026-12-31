@@ -23,7 +23,7 @@ const I18N = {
     pendingShort: "ripristino in sospeso dal",
     chipHint: "Clic per cambiare (salvato in config.json)",
     chipHintExtra: "Clic per togliere questa regola",
-    chipKill: "chiudi", chipKeep: "tieni",
+    chipKill: "Chiudi", chipKeep: "Tieni aperto",
     chipDel: "Togli questo interruttore (e la sua regola)",
     chipAdd: "aggiungi", chipAddHint: "Metti un programma tra gli interruttori",
     chipAddPlaceholder: "nome processo (es. obs64)", chipAddOk: "ok",
@@ -64,7 +64,7 @@ const I18N = {
     bannerPending: "Pending restore (gaming/bench active since ", pendingShort: "restore pending since",
     chipHint: "Click to toggle (saved in config.json)",
     chipHintExtra: "Click to remove this rule",
-    chipKill: "close", chipKeep: "keep",
+    chipKill: "Close", chipKeep: "Keep open",
     chipDel: "Remove this switch (and its rule)",
     chipAdd: "add", chipAddHint: "Promote a program to the switches row",
     chipAddPlaceholder: "process name (e.g. obs64)", chipAddOk: "ok",
@@ -129,47 +129,71 @@ function flagDefaults() {
   return { keep_overlay: true, keep_hermes: false, keep_edge: false, kill_steam: false, keep_streaming: false };
 }
 
+// Interruttore = "tieni aperto questo programma in gaming?"
+//   ON  (chip acceso)  -> "Tieni aperto <nome>"  -> extra_keep / flag di keep
+//   OFF (chip spento)  -> "Chiudi <nome>"        -> extra_kill / flag di kill
+// Per Steam il flag e' kill_steam (invertito): ON = "Tieni aperto Steam" = kill_steam false.
+const BASE_CHIPS = [
+  { key: "keep_overlay", name: "NVIDIA Overlay", keepOn: true },
+  { key: "keep_hermes", name: "Hermes", keepOn: true },
+  { key: "keep_edge", name: "Edge", keepOn: true },
+  { key: "kill_steam", name: "Steam", keepOn: false },
+  { key: "keep_streaming", name: "Apollo/Sunshine", keepOn: true }
+];
+
+function chipIsOn(c) { return c.keepOn ? !!cfg.flags[c.key] : !cfg.flags[c.key]; }
+function chipLabel(on, name) { return (on ? tr("chipKeep") : tr("chipKill")) + " " + name; }
+
 // La riga dei chip si costruisce cosi':
 // 1) interruttori di base (solo se il software esiste su questo PC, o se il valore
 //    e' stato cambiato dal default: cosi' un chip non sparisce se un'app e' chiusa)
 // 2) interruttori scelti dall'utente (cfg.chips: on/off + x per rimuovere)
-// 3) regole extra non promosse (chiudi/tieni nome, clic = via la regola)
+// 3) regole extra non promosse (on/off + x per togliere la regola)
 // 4) "+" per aggiungere un programma a mano
 function renderChips() {
   if (!cfg) { $("flagChips").innerHTML = ""; return; }
   const def = flagDefaults();
   const present = (sys && sys.flags_present) || [];
-  const FLAGS = [
-    ["keep_overlay", "fOverlay"],
-    ["keep_hermes", "fHermes"],
-    ["keep_edge", "fEdge"],
-    ["kill_steam", "fSteam"],
-    ["keep_streaming", "fStream"]
-  ];
+  cfg.extra_kill = cfg.extra_kill || [];
+  cfg.extra_keep = cfg.extra_keep || [];
   const out = [];
-  FLAGS.forEach(([key, label]) => {
-    const on = !!cfg.flags[key];
-    if (!present.includes(key) && on === def[key]) return;
-    out.push(`<button class="chip chipbtn ${on ? "chip-on" : "chip-off"}" data-flag="${key}" title="${tr("chipHint")}">${tr(label)}: ${on ? "on" : "off"}</button>`);
+  BASE_CHIPS.forEach(c => {
+    const on = chipIsOn(c);
+    const defOn = c.keepOn ? def[c.key] : !def[c.key];
+    if (!present.includes(c.key) && on === defOn) return;
+    out.push(`<button class="chip chipbtn ${on ? "chip-on" : "chip-off"}" data-flag="${c.key}" title="${tr("chipHint")}">${chipLabel(on, c.name)}</button>`);
   });
   const chips = cfg.chips || [];
   chips.forEach((c, i) => {
-    const list = c.action === "keep" ? cfg.extra_keep : cfg.extra_kill;
-    const on = list.includes(c.name);
-    const label = (c.action === "keep" ? tr("chipKeep") : tr("chipKill")) + " " + c.name;
-    out.push(`<span class="chipwrap"><button class="chip chipbtn ${on ? "chip-on" : "chip-off"}" data-uchip="${i}" title="${tr("chipHint")}">${label}: ${on ? "on" : "off"}</button><button class="chipx" data-udel="${i}" title="${tr("chipDel")}">✕</button></span>`);
+    const on = cfg.extra_keep.includes(c.name);
+    out.push(`<span class="chipwrap"><button class="chip chipbtn ${on ? "chip-on" : "chip-off"}" data-uchip="${i}" title="${tr("chipHint")}">${chipLabel(on, c.name)}</button><button class="chipx" data-udel="${i}" title="${tr("chipDel")}">✕</button></span>`);
   });
-  const promoted = new Set(chips.map(c => c.action + ":" + c.name));
-  cfg.extra_kill.forEach(n => {
-    if (promoted.has("kill:" + n)) return;
-    out.push(`<button class="chip chipbtn chip-extra" data-extra="kill:${n}" title="${tr("chipHintExtra")}">✕ ${tr("chipKill")} ${n}</button>`);
-  });
-  cfg.extra_keep.forEach(n => {
-    if (promoted.has("keep:" + n)) return;
-    out.push(`<button class="chip chipbtn chip-extra" data-extra="keep:${n}" title="${tr("chipHintExtra")}">✕ ${tr("chipKeep")} ${n}</button>`);
+  const promoted = new Set(chips.map(c => c.name));
+  const extraNames = Array.from(new Set([...cfg.extra_kill, ...cfg.extra_keep])).filter(n => !promoted.has(n));
+  extraNames.forEach(n => {
+    const on = cfg.extra_keep.includes(n);
+    out.push(`<span class="chipwrap"><button class="chip chipbtn chip-extra ${on ? "chip-on" : "chip-off"}" data-extra-toggle="${n}" title="${tr("chipHint")}">${chipLabel(on, n)}</button><button class="chipx" data-extra-del="${n}" title="${tr("chipDel")}">✕</button></span>`);
   });
   out.push(`<button class="chip chipbtn chip-add" id="chipAdd" title="${tr("chipAddHint")}">+ ${tr("chipAdd")}</button>`);
   $("flagChips").innerHTML = out.join("");
+}
+
+// Allinea i chips (e le regole) al modello unico: ogni chip sta in extra_keep (ON)
+// oppure in extra_kill (OFF). Serve a migrare i config della 0.2.8.
+function normalizeChips() {
+  if (!cfg) return;
+  cfg.chips = cfg.chips || [];
+  cfg.extra_kill = cfg.extra_kill || [];
+  cfg.extra_keep = cfg.extra_keep || [];
+  cfg.chips.forEach(c => {
+    if (cfg.extra_keep.includes(c.name)) {
+      c.action = "keep";
+      cfg.extra_kill = cfg.extra_kill.filter(x => x !== c.name);
+    } else {
+      c.action = "kill";
+      if (!cfg.extra_kill.includes(c.name)) cfg.extra_kill.push(c.name);
+    }
+  });
 }
 
 function addChipPressed() {
@@ -201,10 +225,10 @@ function addChipPressed() {
       cfg.chips = cfg.chips || [];
       const ex = cfg.chips.find(c => c.name === name);
       if (ex) ex.action = action; else cfg.chips.push({ name, action });
-      // attiva la regola
+      // stato: ON = tieni aperto (extra_keep), OFF = chiudi (extra_kill)
       cfg.extra_kill = cfg.extra_kill.filter(x => x !== name);
       cfg.extra_keep = cfg.extra_keep.filter(x => x !== name);
-      if (action === "kill") cfg.extra_kill.push(name); else cfg.extra_keep.push(name);
+      if (action === "keep") cfg.extra_keep.push(name); else cfg.extra_kill.push(name);
       await saveCfg();
       renderChips();
       if (view === "adv") refreshRows();
@@ -217,7 +241,14 @@ function addChipPressed() {
 function toggleChip(btn) {
   if (!cfg) return;
   cfg.chips = cfg.chips || [];
-  const toggleIn = (arr, name) => (arr.includes(name) ? arr.filter(x => x !== name) : arr.concat([name]));
+  cfg.extra_kill = cfg.extra_kill || [];
+  cfg.extra_keep = cfg.extra_keep || [];
+  // stato unico: keep=true -> "Tieni aperto" (extra_keep), false -> "Chiudi" (extra_kill)
+  const setKeep = (name, keep) => {
+    cfg.extra_kill = cfg.extra_kill.filter(x => x !== name);
+    cfg.extra_keep = cfg.extra_keep.filter(x => x !== name);
+    if (keep) cfg.extra_keep.push(name); else cfg.extra_kill.push(name);
+  };
   if (btn.dataset.flag) {
     cfg.flags[btn.dataset.flag] = !cfg.flags[btn.dataset.flag];
   } else if (btn.id === "chipAdd") {
@@ -226,8 +257,9 @@ function toggleChip(btn) {
   } else if (btn.dataset.uchip !== undefined) {
     const c = cfg.chips[Number(btn.dataset.uchip)];
     if (!c) return;
-    if (c.action === "keep") cfg.extra_keep = toggleIn(cfg.extra_keep, c.name);
-    else cfg.extra_kill = toggleIn(cfg.extra_kill, c.name);
+    const wasOn = cfg.extra_keep.includes(c.name);
+    setKeep(c.name, !wasOn);
+    c.action = !wasOn ? "keep" : "kill";
   } else if (btn.dataset.udel !== undefined) {
     const idx = Number(btn.dataset.udel);
     const c = cfg.chips[idx];
@@ -235,11 +267,13 @@ function toggleChip(btn) {
     cfg.chips.splice(idx, 1);
     cfg.extra_kill = cfg.extra_kill.filter(x => x !== c.name);
     cfg.extra_keep = cfg.extra_keep.filter(x => x !== c.name);
-  } else if (btn.dataset.extra) {
-    const [kind, ...rest] = btn.dataset.extra.split(":");
-    const name = rest.join(":");
-    if (kind === "kill") cfg.extra_kill = cfg.extra_kill.filter(x => x !== name);
-    if (kind === "keep") cfg.extra_keep = cfg.extra_keep.filter(x => x !== name);
+  } else if (btn.dataset.extraToggle !== undefined) {
+    const n = btn.dataset.extraToggle;
+    setKeep(n, !cfg.extra_keep.includes(n));
+  } else if (btn.dataset.extraDel !== undefined) {
+    const n = btn.dataset.extraDel;
+    cfg.extra_kill = cfg.extra_kill.filter(x => x !== n);
+    cfg.extra_keep = cfg.extra_keep.filter(x => x !== n);
   } else return;
   saveCfg().then(() => {
     applyCfgToInputs();
@@ -391,14 +425,14 @@ const HELP = {
       <tr><td><b>Bench</b></td><td>come Kill 'em All, più gli strumenti di misura: Aquasuite, HWiNFO64, Afterburner + RTSS, PresentMon, overlay/servizi NV display, GameInput. Per benchmark puliti.</td></tr>
       <tr><td><b>Ripristino</b></td><td>rilegge <code>state.json</code>, riavvia i servizi fermati e riapre le app chiuse (con il token utente), poi Docker Desktop e Hermes. WSL resta spento. Card bordata d'oro = ripristino in sospeso (con data).</td></tr>
       <tr><td><b>Dry run</b></td><td>non chiude nulla: scrive solo il piano nel log.</td></tr></table>` },
-    { t: "Easy — gli interruttori (chip)", h: `<p>Sono pulsanti on/off. Lo stato vive in <code>config.json</code>: i 5 base in <code>flags</code>, gli utenti in <code>extra_kill</code>/<code>extra_keep</code>.</p><table class="helptbl">
-      <tr><th>Interruttore</th><th>Default</th><th>Effetto quando è ON</th></tr>
-      <tr><td>Tieni NVIDIA Overlay</td><td><b>on</b></td><td>non chiude l'overlay NVIDIA (serve a ShadowPlay)</td></tr>
-      <tr><td>Tieni Hermes</td><td>off</td><td>tiene Hermes e il suo gateway</td></tr>
-      <tr><td>Non chiudere Edge</td><td>off</td><td>non chiude Microsoft Edge</td></tr>
-      <tr><td>Chiudi anche Steam</td><td>off</td><td>chiude anche Steam (di default resta aperto per i giochi, come Steam Web Helper e Ubisoft Connect)</td></tr>
-      <tr><td>Tieni Apollo/Sunshine</td><td>off</td><td>non ferma Apollo/Sunshine e non chiude <code>encoderserver</code> (streaming)</td></tr></table>
-      <p>I 5 interruttori compaiono <b>solo se quel software è installato</b> su quel PC (un flag cambiato dal default resta visibile). <b>Chip utente</b>: clic = on/off, <b>✕</b> = toglie interruttore e regola. <b>+ aggiungi</b>: nome processo (autocompletamento) + chiudi/tieni → diventa un chip. Le regole create da Advanced senza promuoverle restano chip azzurri <code>✕ chiudi nome</code>.</p>` },
+    { t: "Easy — gli interruttori (chip)", h: `<p>Ogni interruttore risponde a una domanda sola: <b>in gaming lo tengo aperto o lo chiudo?</b> Acceso = <b>Tieni aperto X</b>; spento = <b>Chiudi X</b>. Lo stato vive in <code>config.json</code> (ON → <code>extra_keep</code> / flag di keep, OFF → <code>extra_kill</code>).</p><table class="helptbl">
+      <tr><th>All'avvio</th><th>Stato</th><th>Effetto</th></tr>
+      <tr><td>Tieni aperto NVIDIA Overlay</td><td><b>acceso</b></td><td>non chiude l'overlay NVIDIA (serve a ShadowPlay)</td></tr>
+      <tr><td>Chiudi Hermes</td><td>spento</td><td>chiude Hermes gateway + desktop</td></tr>
+      <tr><td>Chiudi Edge</td><td>spento</td><td>chiude Microsoft Edge</td></tr>
+      <tr><td>Tieni aperto Steam</td><td><b>acceso</b></td><td>non chiude Steam (di default restano anche Steam Web Helper e Ubisoft Connect)</td></tr>
+      <tr><td>Chiudi Apollo/Sunshine</td><td>spento</td><td>ferma Apollo/Sunshine e chiude <code>encoderserver</code></td></tr></table>
+      <p>I 5 interruttori base compaiono <b>solo se quel software è installato</b> su quel PC (un flag cambiato dal default resta visibile). <b>Chip utente</b>: clic = passa da «Tieni aperto» a «Chiudi» e viceversa, <b>✕</b> = toglie interruttore e regola. <b>+ aggiungi</b>: nome processo (autocompletamento) + Chiudi / Tieni aperto → diventa un chip. Le regole create da Advanced senza promuoverle compaiono come chip <code>Tieni aperto X</code> / <code>Chiudi X</code> con ✕.</p>` },
     { t: "Advanced — tabella e regole", h: `<p>I 5 interruttori di base, la ricerca, il numero di servizi che verrebbero fermati e la tabella dei processi (Nome, Classe, Proc, MB, Percorso, Regola).</p>
       <p><b>Classi</b>: <code>chiudi</code> (in lista nera) · <code>condizionale</code> (dipende da un interruttore: msedge, nvidia overlay, steam, sunshine/encoderserver) · <code>tieni</code> (protetto) · <code>gestito</code> (chiude solo il proprio albero) · <code>nuovo</code> (sconosciuto: non viene toccato) · <code>bench</code> (chiuso solo in Bench).</p>
       <p><b>Regola per riga</b>: <code>chiudi</code> → nome in <code>extra_kill</code>; <code>tieni</code> → in <code>extra_keep</code>; <code>reset</code> → toglie la regola utente. <b>Ripercorri onboarding</b> riapre la scelta dei programmi in evidenza.</p>` },
@@ -433,11 +467,11 @@ einherjar.exe --version</pre>
       <table class="helptbl">
       <tr><th>Campo</th><th>Default</th><th>Cosa fa</th></tr>
       <tr><td><code>lang</code></td><td>"it"</td><td>lingua: <code>"it"</code> o <code>"en"</code></td></tr>
-      <tr><td><code>flags.keep_overlay</code></td><td>true</td><td>non chiude NVIDIA Overlay (ShadowPlay)</td></tr>
-      <tr><td><code>flags.keep_hermes</code></td><td>false</td><td>tiene Hermes gateway + desktop</td></tr>
-      <tr><td><code>flags.keep_edge</code></td><td>false</td><td>non chiude Edge</td></tr>
-      <tr><td><code>flags.kill_steam</code></td><td>false</td><td>chiude anche Steam</td></tr>
-      <tr><td><code>flags.keep_streaming</code></td><td>false</td><td>tiene Apollo/Sunshine</td></tr>
+      <tr><td><code>flags.keep_overlay</code></td><td>true</td><td>tieni aperto NVIDIA Overlay (ShadowPlay)</td></tr>
+      <tr><td><code>flags.keep_hermes</code></td><td>false</td><td>tieni aperto Hermes gateway + desktop</td></tr>
+      <tr><td><code>flags.keep_edge</code></td><td>false</td><td>tieni aperto Edge</td></tr>
+      <tr><td><code>flags.kill_steam</code></td><td>false</td><td>chiudi anche Steam (invertito: true = chiudi)</td></tr>
+      <tr><td><code>flags.keep_streaming</code></td><td>false</td><td>tieni aperto Apollo/Sunshine</td></tr>
       <tr><td><code>extra_kill</code></td><td>[]</td><td>nomi di processo da chiudere sempre (classe <code>chiudi</code>)</td></tr>
       <tr><td><code>extra_keep</code></td><td>[]</td><td>nomi da non toccare <b>mai</b>: ha precedenza su <code>extra_kill</code> e sulla lista nera</td></tr>
       <tr><td><code>chips</code></td><td>[]</td><td>interruttori in evidenza in Easy: <code>{name, action}</code>, action <code>"kill"</code> = chiudi, <code>"keep"</code> = tieni. L'on/off è in <code>extra_kill</code>/<code>extra_keep</code></td></tr>
@@ -464,15 +498,15 @@ einherjar.exe --version</pre>
       <tr><td><b>Bench</b></td><td>as Kill 'em All plus measurement tools: Aquasuite, HWiNFO64, Afterburner + RTSS, PresentMon, NV display overlay/services, GameInput. For clean benchmarks.</td></tr>
       <tr><td><b>Restore</b></td><td>re-reads <code>state.json</code>, restarts stopped services and reopens closed apps (as the user, not elevated), then Docker Desktop and Hermes. WSL stays off. Gold-bordered card = pending restore (with date).</td></tr>
       <tr><td><b>Dry run</b></td><td>changes nothing: only logs the plan.</td></tr></table>` },
-    { t: "Easy — the switches (chips)", h: `<p>On/off buttons. State lives in <code>config.json</code>: the 5 base ones in <code>flags</code>, user ones in <code>extra_kill</code>/<code>extra_keep</code>.</p>
+    { t: "Easy — the switches (chips)", h: `<p>Every switch answers one question: <b>while gaming, do I keep it open or close it?</b> ON = <b>Keep open X</b>; OFF = <b>Close X</b>. State lives in <code>config.json</code> (ON → <code>extra_keep</code> / keep flags, OFF → <code>extra_kill</code>).</p>
       <table class="helptbl">
-      <tr><th>Switch</th><th>Default</th><th>When ON</th></tr>
-      <tr><td>Keep NVIDIA Overlay</td><td><b>on</b></td><td>does not close the NVIDIA overlay (ShadowPlay)</td></tr>
-      <tr><td>Keep Hermes</td><td>off</td><td>keeps Hermes and its gateway running</td></tr>
-      <tr><td>Don't close Edge</td><td>off</td><td>does not close Microsoft Edge</td></tr>
-      <tr><td>Close Steam too</td><td>off</td><td>closes Steam as well (by default it stays for games, like Steam Web Helper and Ubisoft Connect)</td></tr>
-      <tr><td>Keep Apollo/Sunshine</td><td>off</td><td>does not stop Apollo/Sunshine nor close <code>encoderserver</code> (streaming)</td></tr></table>
-      <p>The 5 base switches only appear <b>if that software is installed</b> on this PC (a flag changed from its default stays visible). <b>User chips</b>: click = on/off, <b>✕</b> removes switch and rule. <b>+ add</b>: process name (autocomplete) + close/keep → becomes a chip.</p>` },
+      <tr><th>At startup</th><th>State</th><th>Effect</th></tr>
+      <tr><td>Keep open NVIDIA Overlay</td><td><b>on</b></td><td>does not close the NVIDIA overlay (ShadowPlay)</td></tr>
+      <tr><td>Close Hermes</td><td>off</td><td>closes Hermes gateway + desktop</td></tr>
+      <tr><td>Close Edge</td><td>off</td><td>closes Microsoft Edge</td></tr>
+      <tr><td>Keep open Steam</td><td><b>on</b></td><td>does not close Steam (by default Steam Web Helper and Ubisoft Connect stay too)</td></tr>
+      <tr><td>Close Apollo/Sunshine</td><td>off</td><td>stops Apollo/Sunshine and closes <code>encoderserver</code></td></tr></table>
+      <p>The 5 base switches only appear <b>if that software is installed</b> on this PC (a flag changed from its default stays visible). <b>User chips</b>: click toggles Keep open ↔ Close, <b>✕</b> removes switch and rule. <b>+ add</b>: process name (autocomplete) + Close / Keep open → becomes a chip.</p>` },
     { t: "Advanced — table and rules", h: `<p>The 5 base switches, search, the number of services that would be stopped, and the process table (Name, Class, Count, MB, Path, Rule).</p>
       <p><b>Classes</b>: <code>chiudi</code> (blacklist) · <code>condizionale</code> (depends on a switch: msedge, nvidia overlay, steam, sunshine/encoderserver) · <code>tieni</code> (protected) · <code>gestito</code> (managed by tree) · <code>nuovo</code> (unknown: untouched) · <code>bench</code> (closed in Bench only).</p>
       <p><b>Row rule</b>: <code>chiudi</code> → <code>extra_kill</code>; <code>tieni</code> → <code>extra_keep</code>; <code>reset</code> → removes the user rule. <b>Re-run onboarding</b> reopens the highlighted-programs chooser.</p>` },
@@ -498,11 +532,11 @@ einherjar.exe --version</pre>
       <table class="helptbl">
       <tr><th>Field</th><th>Default</th><th>Meaning</th></tr>
       <tr><td><code>lang</code></td><td>"it"</td><td>language: <code>"it"</code> or <code>"en"</code></td></tr>
-      <tr><td><code>flags.keep_overlay</code></td><td>true</td><td>don't close NVIDIA Overlay</td></tr>
-      <tr><td><code>flags.keep_hermes</code></td><td>false</td><td>keep Hermes gateway + desktop</td></tr>
-      <tr><td><code>flags.keep_edge</code></td><td>false</td><td>don't close Edge</td></tr>
-      <tr><td><code>flags.kill_steam</code></td><td>false</td><td>close Steam too</td></tr>
-      <tr><td><code>flags.keep_streaming</code></td><td>false</td><td>keep Apollo/Sunshine</td></tr>
+      <tr><td><code>flags.keep_overlay</code></td><td>true</td><td>keep NVIDIA Overlay open (ShadowPlay)</td></tr>
+      <tr><td><code>flags.keep_hermes</code></td><td>false</td><td>keep Hermes gateway + desktop open</td></tr>
+      <tr><td><code>flags.keep_edge</code></td><td>false</td><td>keep Edge open</td></tr>
+      <tr><td><code>flags.kill_steam</code></td><td>false</td><td>close Steam too (inverted: true = close)</td></tr>
+      <tr><td><code>flags.keep_streaming</code></td><td>false</td><td>keep Apollo/Sunshine open</td></tr>
       <tr><td><code>extra_kill</code></td><td>[]</td><td>process names always closed</td></tr>
       <tr><td><code>extra_keep</code></td><td>[]</td><td>process names never touched: wins over <code>extra_kill</code> and the blacklist</td></tr>
       <tr><td><code>chips</code></td><td>[]</td><td>switches shown in Easy: <code>{name, action}</code>, <code>"kill"</code> or <code>"keep"</code>. On/off lives in <code>extra_kill</code>/<code>extra_keep</code></td></tr>
@@ -702,7 +736,8 @@ function renderResult() {
 }
 
 async function boot() {
-  try { cfg = await window.__TAURI__.core.invoke("get_config"); } catch (e) { cfg = null; }
+  try { cfg = await window.__TAURI__.core.invoke("get_config");
+    normalizeChips(); } catch (e) { cfg = null; }
   if (!cfg) cfg = { lang: "it", flags: { keep_overlay: true, keep_hermes: false, keep_edge: false, kill_steam: false, keep_streaming: false }, extra_kill: [], extra_keep: [] };
   lang = cfg.lang || "it";
   applyLang();

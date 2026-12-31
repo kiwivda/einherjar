@@ -26,20 +26,20 @@ Einherjar (antico norreno: *coloro che combattono da soli*) è un'app Windows **
 
 ### Gli interruttori (chip della schermata Easy)
 
-Sono pulsanti on/off. Il loro stato vive in `config.json` (`flags` per i 5 base, `extra_kill`/`extra_keep` per gli utenti).
+Ogni interruttore risponde a una domanda sola: **in gaming lo tengo aperto o lo chiudo?** Acceso = **`Tieni aperto X`**, spento = **`Chiudi X`**. Lo stato vive in `config.json`: acceso → `extra_keep` (o flag di keep), spento → `extra_kill` (o flag di kill).
 
-| Interruttore | Default | Effetto quando è ON |
+| All'avvio (default) | Stato | Effetto |
 |---|---|---|
-| Tieni NVIDIA Overlay | **on** | non chiude l'overlay NVIDIA (serve a ShadowPlay) |
-| Tieni Hermes | off | tiene Hermes e il suo gateway (per uso da terminale) |
-| Non chiudere Edge | off | non chiude Microsoft Edge |
-| Chiudi anche Steam | off | chiude anche Steam (di default resta aperto per i giochi, come Steam Web Helper e Ubisoft Connect) |
-| Tieni Apollo/Sunshine | off | non ferma Apollo/Sunshine e non chiude `encoderserver` (streaming) |
+| `Tieni aperto NVIDIA Overlay` | **acceso** | non chiude l'overlay NVIDIA (serve a ShadowPlay) |
+| `Chiudi Hermes` | spento | chiude Hermes gateway + desktop |
+| `Chiudi Edge` | spento | chiude Microsoft Edge |
+| `Tieni aperto Steam` | **acceso** | non chiude Steam (di default restano anche Steam Web Helper e Ubisoft Connect) |
+| `Chiudi Apollo/Sunshine` | spento | ferma Apollo/Sunshine e chiude `encoderserver` |
 
-- I 5 interruttori compaiono **solo se quel software è installato** su quel PC (rilevamento su file/servizi); un flag cambiato dal default resta comunque visibile.
-- **Chip utente** (`chips`): `chiudi obs64: on`, `tieni notepad: off`… clic = on/off; `✕` = rimuove interruttore e regola.
-- **`+ aggiungi`**: scrivi il nome del processo (autocompletamento dai processi in esecuzione) e scegli **chiudi** o **tieni** → diventa un chip.
-- Le regole create dalla tabella Advanced senza promuoverle compaiono come chip azzurri `✕ chiudi nome` (clic = via la regola).
+- I 5 interruttori base compaiono **solo se quel software è installato** su quel PC (rilevamento su file/servizi); un flag cambiato dal default resta comunque visibile.
+- **Chip utente** (`chips`): `Tieni aperto obs64` oppure `Chiudi obs64`. Clic = passa da «Tieni aperto» a «Chiudi» e viceversa; `✕` = rimuove interruttore e regola.
+- **`+ aggiungi`**: scrivi il nome del processo (autocompletamento dai processi in esecuzione) e scegli **Chiudi** o **Tieni aperto** → diventa un chip.
+- Le regole create dalla tabella Advanced senza promuoverle compaiono come chip `Tieni aperto nome` / `Chiudi nome` con `✕`.
 
 ### Advanced: la tabella dei processi
 
@@ -99,14 +99,14 @@ Percorso: `%APPDATA%\Einherjar\config.json` (creato al primo avvio; i campi manc
 | Campo | Tipo | Default | Cosa fa |
 |---|---|---|---|
 | `lang` | `"it"` \| `"en"` | `"it"` | lingua dell'interfaccia |
-| `flags.keep_overlay` | bool | `true` | non chiude NVIDIA Overlay (ShadowPlay) |
-| `flags.keep_hermes` | bool | `false` | tiene Hermes gateway + desktop |
-| `flags.keep_edge` | bool | `false` | non chiude Edge |
-| `flags.kill_steam` | bool | `false` | chiude anche Steam |
-| `flags.keep_streaming` | bool | `false` | tiene Apollo/Sunshine |
+| `flags.keep_overlay` | bool | `true` | tieni aperto NVIDIA Overlay (ShadowPlay) |
+| `flags.keep_hermes` | bool | `false` | tieni aperto Hermes gateway + desktop |
+| `flags.keep_edge` | bool | `false` | tieni aperto Edge |
+| `flags.kill_steam` | bool | `false` | chiudi anche Steam (invertito: `true` = chiudi) |
+| `flags.keep_streaming` | bool | `false` | tieni aperto Apollo/Sunshine |
 | `extra_kill` | string[] | `[]` | nomi di processo da chiudere sempre (classe `chiudi`) |
 | `extra_keep` | string[] | `[]` | nomi da non toccare **mai** (ha la precedenza su `extra_kill` e sulla lista nera) |
-| `chips` | `{name, action}[]` | `[]` | interruttori in evidenza in Easy; `action` `"kill"` = chiudi, `"keep"` = tieni. L'on/off non è qui: acceso = il nome presente in `extra_kill`/`extra_keep` |
+| `chips` | `{name, action}[]` | `[]` | interruttori in evidenza in Easy: `Tieni aperto` se il nome è in `extra_keep`, `Chiudi` se è in `extra_kill` (`action` rispecchia lo stato) |
 | `onboarded` | bool | `false` | `false` → l'onboarding ricompare al prossimo avvio |
 
 Regole per i nomi: minuscolo, **senza `.exe`** (es. `obs64`, `spotify`, `nvidia overlay`, `msedge`). Vale il confronto esatto sul nome del processo. La lista nera di sistema (`DENY_NAMES`) e la protezione dei servizi critici non sono modificabili dal config: non si rischiano RPC, DCOM, registro eventi, audio, ecc.

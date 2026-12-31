@@ -2,6 +2,18 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.2.9] — 2027-01-01
+
+- **Interruttori con un verbo solo**: acceso = `Tieni aperto X`, spento = `Chiudi X` (prima
+  convivevano «Tieni…», «Non chiudere…», «Chiudi anche…»). Vale anche per i 5 interruttori
+  di base: Steam è mostrato con la semantica invertita (`kill_steam` false = «Tieni aperto
+  Steam», default). I chip utente e le regole extra passano da uno stato all'altro con un
+  clic (ON → `extra_keep`, OFF → `extra_kill`) e si rimuovono con ✕.
+- Migrazione automatica dei config esistenti: ogni chip finisce in `extra_keep` (ON) o
+  `extra_kill` (OFF), coerentemente con l'etichetta mostrata.
+- `+ aggiungi` e onboarding: le due opzioni si chiamano ora `Chiudi` / `Tieni aperto`.
+- Manuale in-app, `MANUAL.md` e README aggiornati; screenshot del README rigenerati.
+
 ## [0.2.8] — 2027-01-01
 
 - Nuova scheda **Manuale** (IT/EN) nell'app: cos'è Einherjar, Easy (pulsanti, interruttori, chip),

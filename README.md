@@ -48,13 +48,15 @@ Onboarding al primo avvio (scelta dei programmi in evidenza, oppure salto esplic
 
 ## Interfaccia
 
-- **Easy** — i tre pulsanti, la casella Dry run e la riga degli **interruttori**:
-  - i 5 interruttori di base (Overlay NVIDIA, Hermes, Edge, Steam, Apollo/Sunshine)
+- **Easy** — i tre pulsanti, la casella Dry run e la riga degli **interruttori**.
+  Un solo verbo per tutti: **acceso = `Tieni aperto X`**, **spento = `Chiudi X`**.
+  - i 5 interruttori di base (NVIDIA Overlay, Hermes, Edge, Steam, Apollo/Sunshine)
     compaiono solo se il software è installato su questo PC (o se il valore è stato
     cambiato dal default);
-  - **interruttori utente** scelti dall'utente (`chips` in `config.json`), con on/off e ✕;
+  - **interruttori utente** scelti dall'utente (`chips` in `config.json`), clic per
+    passare da «Tieni aperto» a «Chiudi» e ✕ per rimuoverli;
   - **`+ aggiungi`** per promuovere un programma (nome con autocompletamento) a interruttore,
-    con azione *chiudi* o *tieni*.
+    scegliendo se all'inizio va tenuto aperto o chiuso.
 - **Advanced** — tabella dei processi classificati (chiudi / condizionale / tieni / gestito /
   nuovo) con regola per riga (chiudi · tieni · reset), ricerca, i 5 flag, numero servizi.
 - **Storia** — il mito degli einherjar raccontato in tre tavole illustrate (IT/EN).
