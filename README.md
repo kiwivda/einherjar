@@ -57,8 +57,9 @@ Onboarding al primo avvio (scelta dei programmi in evidenza, oppure salto esplic
     passare da «Tieni aperto» a «Chiudi» e ✕ per rimuoverli;
   - **`+ aggiungi`** per promuovere un programma (nome con autocompletamento) a interruttore,
     scegliendo se all'inizio va tenuto aperto o chiuso.
-- **Advanced** — tabella dei processi classificati (chiudi / condizionale / tieni / gestito /
-  nuovo) con regola per riga (chiudi · tieni · reset), ricerca, i 5 flag, numero servizi.
+- **Advanced** — tabella dei processi classificati (Chiudi · Condizionale · Tieni aperto · Gestito ·
+  Chiudi per Bench · Nuovo) con regola per riga (Chiudi · Tieni aperto · reset), ricerca, i 5 flag,
+  numero servizi, «Ripercorri onboarding».
 - **Storia** — il mito degli einherjar raccontato in tre tavole illustrate (IT/EN).
 - **Manuale** — guida sintetica in-app (IT/EN): pulsanti, interruttori, classi, CLI, tutti i campi di `config.json`.
 - **Advanced → Ripercorri onboarding** — riapre la scelta dei programmi in evidenza.

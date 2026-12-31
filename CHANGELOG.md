@@ -2,6 +2,17 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.2.10] — 2027-01-01
+
+- **Storia**: immagini ingrandite (hero a metà schermo, tavole al 48% della riga) e testo sempre
+  **a lato** dell'immagine (titolo + capoverso in colonna; prima il capoverso finiva sotto).
+- **Advanced — classi rinominate e spiegate**: badge e contatori ora dicono `Chiudi`,
+  `Condizionale`, `Tieni aperto`, `Gestito`, `Chiudi per Bench`, `Nuovo`; passando il mouse su
+  un badge compare il suggerimento. Anche le etichette dei 5 checkbox sono allineate
+  (`Tieni aperto …` / `Chiudi Steam`).
+- Manuale in-app e `MANUAL.md`: tabella completa delle classi con la differenza
+  **Gestito ≠ Condizionale**; README e screenshot aggiornati.
+
 ## [0.2.9] — 2027-01-01
 
 - **Interruttori con un verbo solo**: acceso = `Tieni aperto X`, spento = `Chiudi X` (prima

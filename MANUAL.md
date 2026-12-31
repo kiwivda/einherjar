@@ -46,10 +46,25 @@ Ogni interruttore risponde a una domanda sola: **in gaming lo tengo aperto o lo 
 | Colonna | Significato |
 |---|---|
 | Nome | nome del processo (senza `.exe`, minuscolo) |
-| Classe | `chiudi` (in lista nera) · `condizionale` (dipende da un interruttore: msedge, nvidia overlay, steam, sunshine/encoderserver) · `tieni` (protetto) · `gestito` (chiude solo il proprio albero o viene gestito a parte) · `nuovo` (sconosciuto: Einherjar non lo tocca) · `bench` (strumento di misura, chiuso solo in Bench) |
+| Classe | vedi tabella sotto (col passaggio del mouse sul badge compare il suggerimento) |
 | Proc / MB | istanze e RAM occupata |
 | Percorso | exe del processo |
-| Regola | `chiudi` → aggiunge il nome a `extra_kill`; `tieni` → a `extra_keep`; `reset` → toglie la regola utente |
+| Regola | `Chiudi` → aggiunge il nome a `extra_kill`; `Tieni aperto` → a `extra_keep`; `reset` → toglie la regola utente |
+
+#### Le classi (chip della colonna Classe)
+
+| Classe | Cosa vuol dire |
+|---|---|
+| **Chiudi** | in lista nera o in `extra_kill`: viene chiuso da Kill 'em All |
+| **Condizionale** | dipende da un interruttore: Edge, Overlay NVIDIA, Steam, Apollo/Sunshine (`encoderserver`). Si chiude o resta a seconda del chip |
+| **Tieni aperto** | protetto: in `extra_keep`, nella deny-list di sistema o fra i nomi noti (svchost, explorer, dwm…). Non viene toccato |
+| **Gestito** | lo chiude una fase dedicata del motore — albero Hermes (`hermes`, `node`, `python`, `uv`…), Docker Desktop, WSL, script — e **non** viene riaperto dal Ripristino |
+| **Chiudi per Bench** | strumento di misura (Aquasuite, HWiNFO64, Afterburner/RTSS, PresentMon, GameInput): resta con Kill 'em All, si chiude solo in Bench |
+| **Nuovo** | sconosciuto a Einherjar: non viene toccato finché non gli dai una regola (Chiudi / Tieni aperto) o lo promuovi a chip |
+
+**Gestito ≠ Condizionale.** Il *condizionale* decide con te: se l'interruttore dice «Tieni aperto» resta, altrimenti si chiude. Il *gestito* invece si chiude con una procedura del motore (kill dell'albero di processo, spegnimento Docker/WSL) e il Ripristino non lo riapre da solo: o lo riavvii tu, o riparte alla riaccensione.
+
+I tre contatori in alto (`8 chiudi · 28 tieni aperti · 1 nuovi`) contano le righe per classe principale.
 
 La ricerca filtra per nome. «Ripercorri onboarding» riapre la scelta dei programmi in evidenza.
 

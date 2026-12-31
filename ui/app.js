@@ -28,19 +28,25 @@ const I18N = {
     chipAdd: "aggiungi", chipAddHint: "Metti un programma tra gli interruttori",
     chipAddPlaceholder: "nome processo (es. obs64)", chipAddOk: "ok",
     flagsTitle: "Interruttori",
-    fOverlay: "Tieni NVIDIA Overlay", fHermes: "Tieni Hermes", fEdge: "Non chiudere Edge",
-    fSteam: "Chiudi anche Steam", fStream: "Tieni Apollo/Sunshine",
+    fOverlay: "Tieni aperto NVIDIA Overlay", fHermes: "Tieni aperto Hermes", fEdge: "Tieni aperto Edge",
+    fSteam: "Chiudi Steam", fStream: "Tieni aperto Apollo/Sunshine",
     searchPh: "Cerca processo...", refresh: "Aggiorna",
     colName: "Nome", colClass: "Classe", colProc: "Proc", colMb: "MB", colPath: "Percorso", colAction: "Regola",
-    actKill: "chiudi", actKeep: "tieni", actReset: "reset",
-    clsKill: "chiudi", clsCond: "condizionale", clsKeep: "tieni", clsBench: "bench", clsManaged: "gestito", clsNew: "nuovo",
+    actKill: "Chiudi", actKeep: "Tieni aperto", actReset: "reset",
+    clsKill: "Chiudi", clsCond: "Condizionale", clsKeep: "Tieni aperto", clsBench: "Chiudi per Bench", clsManaged: "Gestito", clsNew: "Nuovo",
     svcLabel: "servizi da fermare:", svcLabelBench: "servizi (bench):",
     resBefore: "Processi prima", resAfter: "Processi dopo", resKilled: "Chiusi", resSvc: "Servizi fermi",
     resFreed: "Memoria liberata", resTime: "Tempo", resFree: "RAM libera prima → dopo",
     dryNote: "DRY-RUN: nessuna azione eseguita",
     restoredOk: "Ripristino completato", restoredApps: "App riaperte", restoredSvc: "Servizi riavviati",
     logPath: "Log",
-    chipsTotal: "chiudi", chipsKeep: "tieni", chipsNew: "nuovi"
+    chipsTotal: "chiudi", chipsKeep: "tieni aperti", chipsNew: "nuovi",
+    clsKillTip: "In lista nera o in extra_kill: viene chiuso da Kill 'em All",
+    clsCondTip: "Dipende da un interruttore (Edge, Overlay NVIDIA, Steam, Apollo/Sunshine): si chiude o resta secondo il chip",
+    clsKeepTip: "Protetto (extra_keep, deny-list di sistema o nomi noti come svchost, explorer, dwm): non viene mai toccato",
+    clsBenchTip: "Strumento di misura: resta con Kill 'em All, viene chiuso solo in Bench",
+    clsManagedTip: "Lo chiude una fase dedicata del motore (albero Hermes, Docker, WSL, script) e il Ripristino non lo riapre da solo",
+    clsNewTip: "Sconosciuto a Einherjar: non viene toccato finche' non gli dai una regola (Chiudi / Tieni aperto)"
   },
   en: {
     subtitle: "Gaming Mode", tabEasy: "Easy", tabAdv: "Advanced", tabLore: "Lore", tabHelp: "Manual", rerunOnboard: "Re-run onboarding",
@@ -69,19 +75,25 @@ const I18N = {
     chipAdd: "add", chipAddHint: "Promote a program to the switches row",
     chipAddPlaceholder: "process name (e.g. obs64)", chipAddOk: "ok",
     flagsTitle: "Switches",
-    fOverlay: "Keep NVIDIA Overlay", fHermes: "Keep Hermes", fEdge: "Do not close Edge",
-    fSteam: "Close Steam too", fStream: "Keep Apollo/Sunshine",
+    fOverlay: "Keep NVIDIA Overlay open", fHermes: "Keep Hermes open", fEdge: "Keep Edge open",
+    fSteam: "Close Steam", fStream: "Keep Apollo/Sunshine open",
     searchPh: "Search process...", refresh: "Refresh",
     colName: "Name", colClass: "Class", colProc: "Proc", colMb: "MB", colPath: "Path", colAction: "Rule",
-    actKill: "close", actKeep: "keep", actReset: "reset",
-    clsKill: "close", clsCond: "conditional", clsKeep: "keep", clsBench: "bench", clsManaged: "managed", clsNew: "new",
+    actKill: "Close", actKeep: "Keep open", actReset: "reset",
+    clsKill: "Close", clsCond: "Conditional", clsKeep: "Keep open", clsBench: "Close for Bench", clsManaged: "Managed", clsNew: "New",
     svcLabel: "services to stop:", svcLabelBench: "services (bench):",
     resBefore: "Processes before", resAfter: "Processes after", resKilled: "Closed", resSvc: "Services stopped",
     resFreed: "Memory freed", resTime: "Time", resFree: "Free RAM before → after",
     dryNote: "DRY-RUN: nothing was executed",
     restoredOk: "Restore completed", restoredApps: "Apps reopened", restoredSvc: "Services restarted",
     logPath: "Log",
-    chipsTotal: "close", chipsKeep: "keep", chipsNew: "new"
+    chipsTotal: "close", chipsKeep: "keep open", chipsNew: "new",
+    clsKillTip: "On the blacklist or in extra_kill: closed by Kill 'em All",
+    clsCondTip: "Depends on a switch (Edge, NVIDIA Overlay, Steam, Apollo/Sunshine): closed or kept by the chip",
+    clsKeepTip: "Protected (extra_keep, system deny-list or known names like svchost, explorer, dwm): never touched",
+    clsBenchTip: "Measurement tool: stays during Kill 'em All, closed in Bench only",
+    clsManagedTip: "Closed by a dedicated engine phase (Hermes tree, Docker, WSL, scripts) and NOT reopened by Restore",
+    clsNewTip: "Unknown to Einherjar: untouched until you give it a rule (Close / Keep open)"
   }
 };
 
@@ -284,7 +296,9 @@ function toggleChip(btn) {
 
 function clsBadge(c) {
   const map = { kill: "clsKill", cond: "clsCond", keep: "clsKeep", bench: "clsBench", managed: "clsManaged", new: "clsNew" };
-  return `<span class="badge-cls cls-${c}">${tr(map[c] || "clsNew")}</span>`;
+  const tip = { kill: "clsKillTip", cond: "clsCondTip", keep: "clsKeepTip", bench: "clsBenchTip", managed: "clsManagedTip", new: "clsNewTip" };
+  const key = map[c] ? c : "new";
+  return `<span class="badge-cls cls-${c}" title="${tr(tip[key]).replace(/"/g, "&quot;")}">${tr(map[key])}</span>`;
 }
 
 function rowActions(name) {
@@ -399,8 +413,10 @@ function renderLore() {
   const pages = L.pages.map(p => `
     <article class="lore-page">
       <img src="${p.img}" alt="" />
-      <h3>${p.title}</h3>
-      <p>${p.text}</p>
+      <div class="lore-txt">
+        <h3>${p.title}</h3>
+        <p>${p.text}</p>
+      </div>
     </article>`).join("");
   $("loreBody").innerHTML = `
     <div class="lore-hero">
@@ -433,9 +449,16 @@ const HELP = {
       <tr><td>Tieni aperto Steam</td><td><b>acceso</b></td><td>non chiude Steam (di default restano anche Steam Web Helper e Ubisoft Connect)</td></tr>
       <tr><td>Chiudi Apollo/Sunshine</td><td>spento</td><td>ferma Apollo/Sunshine e chiude <code>encoderserver</code></td></tr></table>
       <p>I 5 interruttori base compaiono <b>solo se quel software è installato</b> su quel PC (un flag cambiato dal default resta visibile). <b>Chip utente</b>: clic = passa da «Tieni aperto» a «Chiudi» e viceversa, <b>✕</b> = toglie interruttore e regola. <b>+ aggiungi</b>: nome processo (autocompletamento) + Chiudi / Tieni aperto → diventa un chip. Le regole create da Advanced senza promuoverle compaiono come chip <code>Tieni aperto X</code> / <code>Chiudi X</code> con ✕.</p>` },
-    { t: "Advanced — tabella e regole", h: `<p>I 5 interruttori di base, la ricerca, il numero di servizi che verrebbero fermati e la tabella dei processi (Nome, Classe, Proc, MB, Percorso, Regola).</p>
-      <p><b>Classi</b>: <code>chiudi</code> (in lista nera) · <code>condizionale</code> (dipende da un interruttore: msedge, nvidia overlay, steam, sunshine/encoderserver) · <code>tieni</code> (protetto) · <code>gestito</code> (chiude solo il proprio albero) · <code>nuovo</code> (sconosciuto: non viene toccato) · <code>bench</code> (chiuso solo in Bench).</p>
-      <p><b>Regola per riga</b>: <code>chiudi</code> → nome in <code>extra_kill</code>; <code>tieni</code> → in <code>extra_keep</code>; <code>reset</code> → toglie la regola utente. <b>Ripercorri onboarding</b> riapre la scelta dei programmi in evidenza.</p>` },
+    { t: "Advanced — tabella e regole", h: `<p>I 5 interruttori di base, la ricerca, il numero di servizi che verrebbero fermati e la tabella dei processi (Nome, Classe, Proc, MB, Percorso, Regola). La classe si vede nella colonna <b>Classe</b> (passa il mouse sul badge per il suggerimento).</p><table class="helptbl">
+      <tr><th>Classe</th><th>Cosa vuol dire</th></tr>
+      <tr><td>Chiudi</td><td>in lista nera o in <code>extra_kill</code>: viene chiuso da Kill 'em All</td></tr>
+      <tr><td>Condizionale</td><td>dipende da un interruttore: Edge, Overlay NVIDIA, Steam, Apollo/Sunshine. Si chiude o resta a seconda del chip</td></tr>
+      <tr><td>Tieni aperto</td><td>protetto: in <code>extra_keep</code>, nella deny-list di sistema o fra i nomi noti (svchost, explorer, dwm…). Non viene toccato</td></tr>
+      <tr><td>Gestito</td><td>lo chiude una fase dedicata del motore — albero Hermes (hermes, node, python, uv…), Docker Desktop, WSL, script — e <b>non</b> viene riaperto dal Ripristino</td></tr>
+      <tr><td>Chiudi per Bench</td><td>strumento di misura (Aquasuite, HWiNFO64, Afterburner/RTSS, PresentMon, GameInput): resta con Kill 'em All, si chiude solo in Bench</td></tr>
+      <tr><td>Nuovo</td><td>sconosciuto a Einherjar: non viene toccato finché non gli dai una regola (Chiudi / Tieni aperto) o lo promuovi a chip</td></tr></table>
+      <p><b>Gestito ≠ Condizionale.</b> Il <b>condizionale</b> decide con te: se l'interruttore dice «Tieni aperto» resta, altrimenti si chiude. Il <b>gestito</b> invece si chiude con una procedura del motore (kill dell'albero di processo, spegnimento Docker/WSL) e il Ripristino non lo riapre da solo: o lo riavvii tu, o riparte alla riaccensione.</p>
+      <p><b>Regola per riga</b>: <code>Chiudi</code> → nome in <code>extra_kill</code>; <code>Tieni aperto</code> → in <code>extra_keep</code>; <code>reset</code> → toglie la regola utente. <b>Ripercorri onboarding</b> riapre la scelta dei programmi in evidenza.</p>` },
     { t: "CLI (lo stesso exe, scriptabile)", h: `<pre>einherjar.exe gaming  [--dry-run] [--json] [--keep-hermes] [--keep-edge]
                       [--kill-steam] [--keep-streaming] [--no-keep-overlay]
 einherjar.exe bench   [stesse opzioni]
@@ -507,9 +530,17 @@ einherjar.exe --version</pre>
       <tr><td>Keep open Steam</td><td><b>on</b></td><td>does not close Steam (by default Steam Web Helper and Ubisoft Connect stay too)</td></tr>
       <tr><td>Close Apollo/Sunshine</td><td>off</td><td>stops Apollo/Sunshine and closes <code>encoderserver</code></td></tr></table>
       <p>The 5 base switches only appear <b>if that software is installed</b> on this PC (a flag changed from its default stays visible). <b>User chips</b>: click toggles Keep open ↔ Close, <b>✕</b> removes switch and rule. <b>+ add</b>: process name (autocomplete) + Close / Keep open → becomes a chip.</p>` },
-    { t: "Advanced — table and rules", h: `<p>The 5 base switches, search, the number of services that would be stopped, and the process table (Name, Class, Count, MB, Path, Rule).</p>
-      <p><b>Classes</b>: <code>chiudi</code> (blacklist) · <code>condizionale</code> (depends on a switch: msedge, nvidia overlay, steam, sunshine/encoderserver) · <code>tieni</code> (protected) · <code>gestito</code> (managed by tree) · <code>nuovo</code> (unknown: untouched) · <code>bench</code> (closed in Bench only).</p>
-      <p><b>Row rule</b>: <code>chiudi</code> → <code>extra_kill</code>; <code>tieni</code> → <code>extra_keep</code>; <code>reset</code> → removes the user rule. <b>Re-run onboarding</b> reopens the highlighted-programs chooser.</p>` },
+    { t: "Advanced — table and rules", h: `<p>The 5 base switches, search, the number of services that would be stopped, and the process table (Name, Class, Count, MB, Path, Rule). The class is in the <b>Class</b> column (hover the badge for a hint).</p>
+      <table class="helptbl">
+      <tr><th>Class</th><th>Meaning</th></tr>
+      <tr><td>Close</td><td>on the blacklist or in <code>extra_kill</code>: closed by Kill 'em All</td></tr>
+      <tr><td>Conditional</td><td>depends on a switch: Edge, NVIDIA Overlay, Steam, Apollo/Sunshine. Closed or kept by the chip</td></tr>
+      <tr><td>Keep open</td><td>protected: in <code>extra_keep</code>, system deny-list or known names (svchost, explorer, dwm…). Never touched</td></tr>
+      <tr><td>Managed</td><td>closed by a dedicated engine phase — Hermes tree (hermes, node, python, uv…), Docker Desktop, WSL, scripts — and <b>not</b> reopened by Restore</td></tr>
+      <tr><td>Close for Bench</td><td>measurement tool (Aquasuite, HWiNFO64, Afterburner/RTSS, PresentMon, GameInput): stays during Kill 'em All, closed in Bench only</td></tr>
+      <tr><td>New</td><td>unknown to Einherjar: untouched until you give it a rule (Close / Keep open) or promote it to a chip</td></tr></table>
+      <p><b>Managed ≠ Conditional.</b> A <b>conditional</b> app is decided with you: if the switch says “Keep open” it stays, otherwise it closes. A <b>managed</b> one is closed by an engine procedure (process-tree kill, Docker/WSL shutdown) and Restore does not reopen it by itself.</p>
+      <p><b>Row rule</b>: <code>Close</code> → <code>extra_kill</code>; <code>Keep open</code> → <code>extra_keep</code>; <code>reset</code> → removes the user rule. <b>Re-run onboarding</b> reopens the highlighted-programs chooser.</p>` },
     { t: "CLI (same exe)", h: `<pre>einherjar.exe gaming  [--dry-run] [--json] [--keep-hermes] [--keep-edge]
                       [--kill-steam] [--keep-streaming] [--no-keep-overlay]
 einherjar.exe bench   [same options]
