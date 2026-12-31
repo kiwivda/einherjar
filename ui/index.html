@@ -23,6 +23,7 @@
         <button id="tabEasy" class="tab active" data-i18n="tabEasy">Easy</button>
         <button id="tabAdv" class="tab" data-i18n="tabAdv">Advanced</button>
         <button id="tabLore" class="tab" data-i18n="tabLore">Storia</button>
+        <button id="tabHelp" class="tab" data-i18n="tabHelp">?</button>
       </div>
       <button id="langBtn" class="lang">IT</button>
     </div>
@@ -84,6 +85,7 @@
     <div class="row toolbar">
       <input id="search" class="search" data-i18n-ph="searchPh" placeholder="Cerca processo..." />
       <button id="btnRefresh" class="btn small" data-i18n="refresh">Aggiorna</button>
+      <button id="btnOnboard" class="btn small" data-i18n="rerunOnboard">Ripercorri onboarding</button>
       <span id="svcCount" class="muted"></span>
       <span id="classCounts" class="chips"></span>
     </div>
@@ -108,6 +110,11 @@
   <!-- LORE -->
   <section id="viewLore" class="hidden">
     <div id="loreBody" class="lore-body"></div>
+  </section>
+
+  <!-- HELP / MANUALE -->
+  <section id="viewHelp" class="hidden">
+    <div id="helpBody" class="help-body"></div>
   </section>
 
   <footer class="bottom">

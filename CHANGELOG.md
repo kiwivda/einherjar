@@ -2,6 +2,15 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.2.8] — 2027-01-01
+
+- Nuova scheda **Manuale** (IT/EN) nell'app: cos'è Einherjar, Easy (pulsanti, interruttori, chip),
+  Advanced (classi e regole), CLI, tutti i campi di `config.json`, `state.json` e log, sicurezza e
+  problemi comuni.
+- `MANUAL.md` nel repo (stessa guida, formato Markdown).
+- **Advanced → Ripercorri onboarding**: riapre il modale di onboarding per rivedere/scegliere i
+  programmi in evidenza (stesso effetto di `"onboarded": false`).
+
 ## [0.2.7] — 2026-12-31
 
 - CLI: `audit` accetta anche l'alias `classify`; nuovo comando `status` (stato in JSON).

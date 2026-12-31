@@ -1,6 +1,6 @@
 const I18N = {
   it: {
-    subtitle: "Gaming Mode", tabEasy: "Easy", tabAdv: "Advanced", tabLore: "Storia",
+    subtitle: "Gaming Mode", tabEasy: "Easy", tabAdv: "Advanced", tabLore: "Storia", tabHelp: "Manuale", rerunOnboard: "Ripercorri onboarding",
     obTitle: "Benvenuto in Einherjar",
     obIntro: "Einherjar chiude i programmi e i servizi che non servono prima di giocare (Kill 'em All, oppure Bench per i benchmark) e li rimette a posto dopo (Ripristino). Fermare i servizi di Windows richiede i diritti di amministratore: il pulsante in alto fa ripartire l'app elevata.",
     obStep2Title: "Cosa mettere in evidenza?",
@@ -43,7 +43,7 @@ const I18N = {
     chipsTotal: "chiudi", chipsKeep: "tieni", chipsNew: "nuovi"
   },
   en: {
-    subtitle: "Gaming Mode", tabEasy: "Easy", tabAdv: "Advanced", tabLore: "Lore",
+    subtitle: "Gaming Mode", tabEasy: "Easy", tabAdv: "Advanced", tabLore: "Lore", tabHelp: "Manual", rerunOnboard: "Re-run onboarding",
     obTitle: "Welcome to Einherjar",
     obIntro: "Einherjar closes programs and services you don't need before gaming (Kill 'em All, or Bench for benchmarks) and puts them back afterwards (Restore). Stopping Windows services requires administrator rights: the button at the top relaunches the app elevated.",
     obStep2Title: "What should be highlighted?",
@@ -103,6 +103,7 @@ function applyLang() {
   $("langBtn").textContent = lang.toUpperCase();
   renderBadge(); renderBanner(); renderChips(); renderResult(); renderRows();
   if (view === "lore") renderLore();
+  if (view === "help") renderHelp();
   if (!$("onboard").classList.contains("hidden")) obRender();
 }
 
@@ -317,11 +318,14 @@ function setView(v) {
   $("viewEasy").classList.toggle("hidden", v !== "easy");
   $("viewAdv").classList.toggle("hidden", v !== "adv");
   $("viewLore").classList.toggle("hidden", v !== "lore");
+  $("viewHelp").classList.toggle("hidden", v !== "help");
   $("tabEasy").classList.toggle("active", v === "easy");
   $("tabAdv").classList.toggle("active", v === "adv");
   $("tabLore").classList.toggle("active", v === "lore");
+  $("tabHelp").classList.toggle("active", v === "help");
   if (v === "adv") refreshRows();
   if (v === "lore") renderLore();
+  if (v === "help") renderHelp();
 }
 
 // ---------------------------------------------------------------- LORE
@@ -375,6 +379,153 @@ function renderLore() {
     ${pages}
     <div class="lore-closing">${L.closing}</div>
     <div class="lore-sources">${L.sources}</div>`;
+}
+
+
+// ---------------------------------------------------------------- MANUALE
+const HELP = {
+  it: [
+    { t: "Cos'è Einherjar", h: `<p>App portatile che prima di giocare chiude processi e servizi che non servono e li rimette a posto dopo: come gli <i>einherjar</i>, che a Valhalla cadono ogni sera e risorgono ogni mattina. Tre pulsanti: <b>Kill 'em All</b> (gaming), <b>Bench</b>, <b>Ripristino</b>.</p><p>Senza amministratore si chiudono le app ma <b>non</b> i servizi di Windows: il badge in alto lo dice e il pulsante <b>Riavvia come amministratore</b> rilancia l'app con l'UAC. Al primo avvio parte l'<b>onboarding</b> (obbligatorio: scelta o salto esplicito); per rivederlo: Advanced → <b>Ripercorri onboarding</b>.</p>` },
+    { t: "Easy — i tre pulsanti", h: `<table class="helptbl">
+      <tr><td><b>Kill 'em All</b></td><td>chiude app e servizi non necessari (browser, telemetria, stampa, update, VM), spegne Docker Desktop e WSL con attesa, chiude Hermes se «Tieni Hermes» è off. Salva tutto in <code>state.json</code>.</td></tr>
+      <tr><td><b>Bench</b></td><td>come Kill 'em All, più gli strumenti di misura: Aquasuite, HWiNFO64, Afterburner + RTSS, PresentMon, overlay/servizi NV display, GameInput. Per benchmark puliti.</td></tr>
+      <tr><td><b>Ripristino</b></td><td>rilegge <code>state.json</code>, riavvia i servizi fermati e riapre le app chiuse (con il token utente), poi Docker Desktop e Hermes. WSL resta spento. Card bordata d'oro = ripristino in sospeso (con data).</td></tr>
+      <tr><td><b>Dry run</b></td><td>non chiude nulla: scrive solo il piano nel log.</td></tr></table>` },
+    { t: "Easy — gli interruttori (chip)", h: `<p>Sono pulsanti on/off. Lo stato vive in <code>config.json</code>: i 5 base in <code>flags</code>, gli utenti in <code>extra_kill</code>/<code>extra_keep</code>.</p><table class="helptbl">
+      <tr><th>Interruttore</th><th>Default</th><th>Effetto quando è ON</th></tr>
+      <tr><td>Tieni NVIDIA Overlay</td><td><b>on</b></td><td>non chiude l'overlay NVIDIA (serve a ShadowPlay)</td></tr>
+      <tr><td>Tieni Hermes</td><td>off</td><td>tiene Hermes e il suo gateway</td></tr>
+      <tr><td>Non chiudere Edge</td><td>off</td><td>non chiude Microsoft Edge</td></tr>
+      <tr><td>Chiudi anche Steam</td><td>off</td><td>chiude anche Steam (di default resta aperto per i giochi, come Steam Web Helper e Ubisoft Connect)</td></tr>
+      <tr><td>Tieni Apollo/Sunshine</td><td>off</td><td>non ferma Apollo/Sunshine e non chiude <code>encoderserver</code> (streaming)</td></tr></table>
+      <p>I 5 interruttori compaiono <b>solo se quel software è installato</b> su quel PC (un flag cambiato dal default resta visibile). <b>Chip utente</b>: clic = on/off, <b>✕</b> = toglie interruttore e regola. <b>+ aggiungi</b>: nome processo (autocompletamento) + chiudi/tieni → diventa un chip. Le regole create da Advanced senza promuoverle restano chip azzurri <code>✕ chiudi nome</code>.</p>` },
+    { t: "Advanced — tabella e regole", h: `<p>I 5 interruttori di base, la ricerca, il numero di servizi che verrebbero fermati e la tabella dei processi (Nome, Classe, Proc, MB, Percorso, Regola).</p>
+      <p><b>Classi</b>: <code>chiudi</code> (in lista nera) · <code>condizionale</code> (dipende da un interruttore: msedge, nvidia overlay, steam, sunshine/encoderserver) · <code>tieni</code> (protetto) · <code>gestito</code> (chiude solo il proprio albero) · <code>nuovo</code> (sconosciuto: non viene toccato) · <code>bench</code> (chiuso solo in Bench).</p>
+      <p><b>Regola per riga</b>: <code>chiudi</code> → nome in <code>extra_kill</code>; <code>tieni</code> → in <code>extra_keep</code>; <code>reset</code> → toglie la regola utente. <b>Ripercorri onboarding</b> riapre la scelta dei programmi in evidenza.</p>` },
+    { t: "CLI (lo stesso exe, scriptabile)", h: `<pre>einherjar.exe gaming  [--dry-run] [--json] [--keep-hermes] [--keep-edge]
+                      [--kill-steam] [--keep-streaming] [--no-keep-overlay]
+einherjar.exe bench   [stesse opzioni]
+einherjar.exe restore [--dry-run] [--json]
+einherjar.exe audit   [--json]      (alias: classify)
+einherjar.exe status                (stato in JSON)
+einherjar.exe svc &lt;nome&gt; [state|start|stop]
+einherjar.exe --selftest [--print]
+einherjar.exe --version</pre>
+      <p><code>--dry-run</code> = piano senza effetti; <code>--json</code> = output JSON per script. I flag CLI valgono solo per quella esecuzione: la configurazione permanente è in <code>config.json</code>. Un sottocomando sconosciuto apre la GUI (non dà errore).</p>` },
+    { t: "config.json — tutti i campi", h: `<p>Percorso: <code>%APPDATA%\\Einherjar\\config.json</code> (i campi mancanti prendono il default). Esempio:</p>
+      <pre>{
+  "lang": "it",
+  "flags": {
+    "keep_overlay": true,
+    "keep_hermes": false,
+    "keep_edge": false,
+    "kill_steam": false,
+    "keep_streaming": false
+  },
+  "extra_kill": ["obs64", "spotify"],
+  "extra_keep": ["notepad"],
+  "chips": [
+    { "name": "obs64", "action": "kill" },
+    { "name": "notepad", "action": "keep" }
+  ],
+  "onboarded": true
+}</pre>
+      <table class="helptbl">
+      <tr><th>Campo</th><th>Default</th><th>Cosa fa</th></tr>
+      <tr><td><code>lang</code></td><td>"it"</td><td>lingua: <code>"it"</code> o <code>"en"</code></td></tr>
+      <tr><td><code>flags.keep_overlay</code></td><td>true</td><td>non chiude NVIDIA Overlay (ShadowPlay)</td></tr>
+      <tr><td><code>flags.keep_hermes</code></td><td>false</td><td>tiene Hermes gateway + desktop</td></tr>
+      <tr><td><code>flags.keep_edge</code></td><td>false</td><td>non chiude Edge</td></tr>
+      <tr><td><code>flags.kill_steam</code></td><td>false</td><td>chiude anche Steam</td></tr>
+      <tr><td><code>flags.keep_streaming</code></td><td>false</td><td>tiene Apollo/Sunshine</td></tr>
+      <tr><td><code>extra_kill</code></td><td>[]</td><td>nomi di processo da chiudere sempre (classe <code>chiudi</code>)</td></tr>
+      <tr><td><code>extra_keep</code></td><td>[]</td><td>nomi da non toccare <b>mai</b>: ha precedenza su <code>extra_kill</code> e sulla lista nera</td></tr>
+      <tr><td><code>chips</code></td><td>[]</td><td>interruttori in evidenza in Easy: <code>{name, action}</code>, action <code>"kill"</code> = chiudi, <code>"keep"</code> = tieni. L'on/off è in <code>extra_kill</code>/<code>extra_keep</code></td></tr>
+      <tr><td><code>onboarded</code></td><td>false</td><td><code>false</code> → l'onboarding ricompare al prossimo avvio</td></tr>
+      </table>
+      <p>Nomi: <b>minuscolo, senza <code>.exe</code></b> (es. <code>obs64</code>, <code>spotify</code>, <code>nvidia overlay</code>, <code>msedge</code>); confronto esatto. La lista nera di sistema e la protezione dei servizi critici sono compilate nel programma e non si modificano dal config.</p>` },
+    { t: "state.json e log", h: `<ul>
+      <li><code>%APPDATA%\\Einherjar\\state.json</code> — ripristino in sospeso: <code>active</code>, <code>since</code>, <code>updated</code>, <code>services[]</code>, <code>apps[{name, path, cmd}]</code>, <code>docker</code>, <code>wsl</code>, <code>hermes</code>, <code>bench</code>. Serve perché due run di fila o un run interrotto non facciano perdere i servizi fermi del primo.</li>
+      <li><code>%LOCALAPPDATA%\\Einherjar\\logs\\</code> — <code>run-*.jsonl</code> / <code>dryrun-*.jsonl</code> (un JSON per riga: <code>header</code>, <code>docker</code>, <code>wsl</code>, <code>hermes</code>, <code>kill</code>, <code>skip-deny</code>, <code>skip-self</code>, <code>svc</code>, <code>svc-fail</code>, <code>summary</code>), <code>restore-*.jsonl</code> (esito ripristino), <code>selftest.json</code>.</li></ul>` },
+    { t: "Sicurezza e problemi comuni", h: `<ul>
+      <li>Einherjar non tocca <b>sé stesso</b> (antenati e WebView2 della propria finestra: <code>skip-self</code> nel log).</li>
+      <li>Servizi critici (RPC, DCOM, event log, WMI, audio, plug and play…) protetti da regex compilate; <code>spacedesk</code> è in deny-list.</li>
+      <li>Il Ripristino lancia le app con il <b>token utente</b> (via explorer), non elevate.</li>
+      <li>Servizi non fermati (<code>svc-fail</code>) = manca l'amministratore → «Riavvia come amministratore».</li>
+      <li><code>fdPHost</code>, <code>RmSvc</code> restano fermati/lì per dipendenze attive: innocuo, capita anche con lo script PowerShell.</li>
+      <li>Restano ~230 processi invece di ~100? ~150 sono di sistema (sessione 0) e non si toccano; Hermes tenuto aggiunge ~45 processi.</li>
+      <li>Overlay NVIDIA assente? «Tieni NVIDIA Overlay» deve essere on. Se un'app non torna, guarda <code>restore-*.jsonl</code>.</li>
+      <li>Per provare senza rischi: spunta <b>Dry run</b> e leggi il riepilogo.</li></ul>` },
+  ],
+  en: [
+    { t: "What Einherjar is", h: `<p>Portable app that closes unneeded processes and services before gaming and puts them back afterwards — like the <i>einherjar</i> who fall every evening in Valhalla and rise again every morning. Three buttons: <b>Kill 'em All</b>, <b>Bench</b>, <b>Restore</b>.</p><p>Without administrator rights apps close but <b>not</b> Windows services: the badge says so and <b>Restart as administrator</b> relaunches the app through UAC. First run: blocking <b>onboarding</b> (pick or explicitly skip). To see it again: Advanced → <b>Re-run onboarding</b>.</p>` },
+    { t: "Easy — the three buttons", h: `<table class="helptbl">
+      <tr><td><b>Kill 'em All</b></td><td>closes unneeded apps and services (browsers, telemetry, printing, updates, VMs), shuts down Docker Desktop and WSL with a wait, closes Hermes unless "Keep Hermes" is on. Saves everything to <code>state.json</code>.</td></tr>
+      <tr><td><b>Bench</b></td><td>as Kill 'em All plus measurement tools: Aquasuite, HWiNFO64, Afterburner + RTSS, PresentMon, NV display overlay/services, GameInput. For clean benchmarks.</td></tr>
+      <tr><td><b>Restore</b></td><td>re-reads <code>state.json</code>, restarts stopped services and reopens closed apps (as the user, not elevated), then Docker Desktop and Hermes. WSL stays off. Gold-bordered card = pending restore (with date).</td></tr>
+      <tr><td><b>Dry run</b></td><td>changes nothing: only logs the plan.</td></tr></table>` },
+    { t: "Easy — the switches (chips)", h: `<p>On/off buttons. State lives in <code>config.json</code>: the 5 base ones in <code>flags</code>, user ones in <code>extra_kill</code>/<code>extra_keep</code>.</p>
+      <table class="helptbl">
+      <tr><th>Switch</th><th>Default</th><th>When ON</th></tr>
+      <tr><td>Keep NVIDIA Overlay</td><td><b>on</b></td><td>does not close the NVIDIA overlay (ShadowPlay)</td></tr>
+      <tr><td>Keep Hermes</td><td>off</td><td>keeps Hermes and its gateway running</td></tr>
+      <tr><td>Don't close Edge</td><td>off</td><td>does not close Microsoft Edge</td></tr>
+      <tr><td>Close Steam too</td><td>off</td><td>closes Steam as well (by default it stays for games, like Steam Web Helper and Ubisoft Connect)</td></tr>
+      <tr><td>Keep Apollo/Sunshine</td><td>off</td><td>does not stop Apollo/Sunshine nor close <code>encoderserver</code> (streaming)</td></tr></table>
+      <p>The 5 base switches only appear <b>if that software is installed</b> on this PC (a flag changed from its default stays visible). <b>User chips</b>: click = on/off, <b>✕</b> removes switch and rule. <b>+ add</b>: process name (autocomplete) + close/keep → becomes a chip.</p>` },
+    { t: "Advanced — table and rules", h: `<p>The 5 base switches, search, the number of services that would be stopped, and the process table (Name, Class, Count, MB, Path, Rule).</p>
+      <p><b>Classes</b>: <code>chiudi</code> (blacklist) · <code>condizionale</code> (depends on a switch: msedge, nvidia overlay, steam, sunshine/encoderserver) · <code>tieni</code> (protected) · <code>gestito</code> (managed by tree) · <code>nuovo</code> (unknown: untouched) · <code>bench</code> (closed in Bench only).</p>
+      <p><b>Row rule</b>: <code>chiudi</code> → <code>extra_kill</code>; <code>tieni</code> → <code>extra_keep</code>; <code>reset</code> → removes the user rule. <b>Re-run onboarding</b> reopens the highlighted-programs chooser.</p>` },
+    { t: "CLI (same exe)", h: `<pre>einherjar.exe gaming  [--dry-run] [--json] [--keep-hermes] [--keep-edge]
+                      [--kill-steam] [--keep-streaming] [--no-keep-overlay]
+einherjar.exe bench   [same options]
+einherjar.exe restore [--dry-run] [--json]
+einherjar.exe audit   [--json]      (alias: classify)
+einherjar.exe status                (JSON system state)
+einherjar.exe svc &lt;name&gt; [state|start|stop]
+einherjar.exe --selftest [--print]
+einherjar.exe --version</pre>
+      <p><code>--dry-run</code> = plan only; <code>--json</code> = machine readable. CLI flags apply to that run only: permanent settings live in <code>config.json</code>. Unknown subcommands open the GUI (no error).</p>` },
+    { t: "config.json — every field", h: `<p>Path: <code>%APPDATA%\\Einherjar\\config.json</code> (missing fields fall back to defaults). Example:</p>
+      <pre>{
+  "lang": "en",
+  "flags": { "keep_overlay": true, "keep_hermes": false, "keep_edge": false, "kill_steam": false, "keep_streaming": false },
+  "extra_kill": ["obs64"],
+  "extra_keep": ["notepad"],
+  "chips": [ { "name": "obs64", "action": "kill" }, { "name": "notepad", "action": "keep" } ],
+  "onboarded": true
+}</pre>
+      <table class="helptbl">
+      <tr><th>Field</th><th>Default</th><th>Meaning</th></tr>
+      <tr><td><code>lang</code></td><td>"it"</td><td>language: <code>"it"</code> or <code>"en"</code></td></tr>
+      <tr><td><code>flags.keep_overlay</code></td><td>true</td><td>don't close NVIDIA Overlay</td></tr>
+      <tr><td><code>flags.keep_hermes</code></td><td>false</td><td>keep Hermes gateway + desktop</td></tr>
+      <tr><td><code>flags.keep_edge</code></td><td>false</td><td>don't close Edge</td></tr>
+      <tr><td><code>flags.kill_steam</code></td><td>false</td><td>close Steam too</td></tr>
+      <tr><td><code>flags.keep_streaming</code></td><td>false</td><td>keep Apollo/Sunshine</td></tr>
+      <tr><td><code>extra_kill</code></td><td>[]</td><td>process names always closed</td></tr>
+      <tr><td><code>extra_keep</code></td><td>[]</td><td>process names never touched: wins over <code>extra_kill</code> and the blacklist</td></tr>
+      <tr><td><code>chips</code></td><td>[]</td><td>switches shown in Easy: <code>{name, action}</code>, <code>"kill"</code> or <code>"keep"</code>. On/off lives in <code>extra_kill</code>/<code>extra_keep</code></td></tr>
+      <tr><td><code>onboarded</code></td><td>false</td><td><code>false</code> → onboarding shows again next start</td></tr>
+      </table>
+      <p>Names: <b>lowercase, no <code>.exe</code></b> (e.g. <code>obs64</code>, <code>spotify</code>, <code>nvidia overlay</code>); exact match. The system blacklist and the critical-service protection are compiled in and cannot be changed from config.</p>` },
+    { t: "state.json and logs", h: `<ul>
+      <li><code>%APPDATA%\\Einherjar\\state.json</code> — pending restore: <code>active</code>, <code>since</code>, <code>updated</code>, <code>services[]</code>, <code>apps[]</code>, <code>docker</code>, <code>wsl</code>, <code>hermes</code>, <code>bench</code>.</li>
+      <li><code>%LOCALAPPDATA%\\Einherjar\\logs\\</code> — <code>run-*.jsonl</code>, <code>dryrun-*.jsonl</code>, <code>restore-*.jsonl</code>, <code>selftest.json</code>.</li></ul>` },
+    { t: "Safety and common issues", h: `<ul>
+      <li>Einherjar never touches itself (ancestors and its own WebView2: <code>skip-self</code>).</li>
+      <li>Critical services protected by compiled regexes; <code>spacedesk</code> is denied.</li>
+      <li>Restore launches apps as the regular user (via explorer).</li>
+      <li>Services not stopped (<code>svc-fail</code>) = missing administrator → «Restart as administrator».</li>
+      <li><code>fdPHost</code>, <code>RmSvc</code> may stay due to active dependencies: harmless.</li>
+      <li>~230 processes left? ~150 are system (session 0); keeping Hermes adds ~45.</li>
+      <li>No NVIDIA overlay? «Keep NVIDIA Overlay» must be on. App not back? check <code>restore-*.jsonl</code>.</li></ul>` },
+  ]
+};
+
+function renderHelp() {
+  const secs = HELP[lang] || HELP.it;
+  $("helpBody").innerHTML = secs.map(s => `<section class="help-sec"><h3>${s.t}</h3>${s.h}</section>`).join("");
 }
 
 // ---------------------------------------------------------------- ONBOARDING
@@ -580,6 +731,8 @@ async function boot() {
   $("tabEasy").addEventListener("click", () => setView("easy"));
   $("tabAdv").addEventListener("click", () => setView("adv"));
   $("tabLore").addEventListener("click", () => setView("lore"));
+  $("tabHelp").addEventListener("click", () => setView("help"));
+  $("btnOnboard").addEventListener("click", () => showOnboard());
   $("btnGaming").addEventListener("click", () => doRun("gaming"));
   $("btnBench").addEventListener("click", () => doRun("bench"));
   $("btnRestore").addEventListener("click", () => doRestore());

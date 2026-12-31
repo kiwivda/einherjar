@@ -5,6 +5,8 @@ essenziali e li rimette a posto dopo. Il nome viene dagli *einherjar*: i guerrie
 scelti da Odino che ogni sera cadono a Valhalla e ogni mattina risorgono — come i processi
 fra un *Kill 'em All* e un *Ripristino*.
 
+**Manuale completo: [MANUAL.md](MANUAL.md)** (lo stesso testo è nella scheda *Manuale* dell'app).
+
 ## Cosa fa
 
 - **Kill 'em All** — chiude app, servizi e strumenti di telemetria che non servono mentre giochi;
@@ -29,6 +31,8 @@ fra un *Kill 'em All* e un *Ripristino*.
 - **Advanced** — tabella dei processi classificati (chiudi / condizionale / tieni / gestito /
   nuovo) con regola per riga (chiudi · tieni · reset), ricerca, i 5 flag, numero servizi.
 - **Storia** — il mito degli einherjar raccontato in tre tavole illustrate (IT/EN).
+- **Manuale** — guida sintetica in-app (IT/EN): pulsanti, interruttori, classi, CLI, tutti i campi di `config.json`.
+- **Advanced → Ripercorri onboarding** — riapre la scelta dei programmi in evidenza.
 - **Onboarding** al primo avvio: benvenuto + scelta dei programmi da mettere in evidenza
   (si può esplicitamente saltare). Finché non è completato, il modale è bloccante.
 - **Stato attivo** (gaming/bench non ancora ripristinato): la card *Ripristino* si accende
