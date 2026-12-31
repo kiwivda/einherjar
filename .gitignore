@@ -8,3 +8,4 @@ dist/*.bat
 __pycache__/
 .DS_Store
 Thumbs.db
+icons/raw/
