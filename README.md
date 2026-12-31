@@ -1,9 +1,36 @@
-# Einherjar — Gaming Mode
+<p align="center">
+  <img src="ui/logo.png" width="96" alt="Einherjar" />
+</p>
+
+<h1 align="center">Einherjar — Gaming Mode</h1>
+
+<p align="center"><i>Prima di giocare chiude il superfluo, dopo lo fa risorgere.</i></p>
+
 
 App Windows portatile (Tauri 2 + Rust) che prima di giocare chiude processi e servizi non
 essenziali e li rimette a posto dopo. Il nome viene dagli *einherjar*: i guerrieri caduti
 scelti da Odino che ogni sera cadono a Valhalla e ogni mattina risorgono — come i processi
 fra un *Kill 'em All* e un *Ripristino*.
+
+## Schermate
+
+| Easy | Advanced |
+|---|---|
+| ![Easy](docs/screenshots/easy.webp) | ![Advanced](docs/screenshots/advanced.webp) |
+
+| Storia | Manuale |
+|---|---|
+| ![Storia](docs/screenshots/lore.webp) | ![Manuale](docs/screenshots/help.webp) |
+
+Onboarding al primo avvio (scelta dei programmi in evidenza, oppure salto esplicito):
+
+![Onboarding](docs/screenshots/onboarding.webp)
+
+### Le tre tavole della scheda Storia
+
+| I prescelti | La sala dei caduti | Alba e Ragnarök |
+|---|---|---|
+| ![I prescelti](ui/lore/01_choosing.webp) | ![La sala dei caduti](ui/lore/02_valhalla.webp) | ![Alba e Ragnarök](ui/lore/03_dawn.webp) |
 
 **Manuale completo: [MANUAL.md](MANUAL.md)** (lo stesso testo è nella scheda *Manuale* dell'app).
 
