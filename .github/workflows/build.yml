@@ -25,7 +25,7 @@ jobs:
       - name: Smoke test
         run: |
           ./src-tauri/target/release/einherjar.exe --version
-          ./src-tauri/target/release/einherjar.exe classify --json | Out-Null
+          ./src-tauri/target/release/einherjar.exe audit --json | Out-Null
 
       - uses: actions/upload-artifact@v4
         with:

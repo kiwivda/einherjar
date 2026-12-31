@@ -38,12 +38,13 @@ fra un *Kill 'em All* e un *Ripristino*.
 
     einherjar.exe gaming [--dry-run] [--json] [--keep-hermes] [--keep-edge]
                          [--kill-steam] [--keep-streaming] [--no-keep-overlay]
-                         [--extra-kill NOME ...] [--extra-keep NOME ...]
     einherjar.exe bench  [stesse opzioni]
     einherjar.exe restore [--dry-run] [--json]
-    einherjar.exe classify [--json]
-    einherjar.exe status
-    einherjar.exe --selftest
+    einherjar.exe audit [--json]        (alias: classify)
+    einherjar.exe status                 (stato del sistema in JSON)
+    einherjar.exe svc <nome> [state|start|stop]
+    einherjar.exe --selftest [--print]
+    einherjar.exe --version
 
 ## Build
 

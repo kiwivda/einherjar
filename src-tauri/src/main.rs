@@ -293,8 +293,13 @@ fn main() {
         "restore" => {
             std::process::exit(cli_restore(&args));
         }
-        "audit" => {
+        "audit" | "classify" => {
             std::process::exit(cli_audit(&args));
+        }
+        "status" => {
+            let st = current_state();
+            con_print(&(serde_json::to_string_pretty(&st).unwrap_or_default() + "\n"));
+            std::process::exit(0);
         }
         "svc" => {
             // debug: einherjar.exe svc <nome> [state|start|stop]

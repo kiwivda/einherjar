@@ -2,6 +2,12 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.2.7] — 2026-12-31
+
+- CLI: `audit` accetta anche l'alias `classify`; nuovo comando `status` (stato in JSON).
+- CI: smoke test del workflow usa `audit --json` (prima `classify` non esisteva e cadeva
+  nel ramo GUI, lasciando il runner appeso).
+
 ## [0.2.6] — 2026-12-31
 
 Prima importazione pubblica su GitHub.
