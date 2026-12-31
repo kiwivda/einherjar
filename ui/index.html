@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Einherjar</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <img src="logo.png" class="logo" alt="" />
+      <div>
+        <h1>EINHERJAR</h1>
+        <p class="sub" data-i18n="subtitle">Gaming Mode</p>
+      </div>
+    </div>
+    <div class="top-right">
+      <span id="adminBadge" class="badge">…</span>
+      <button id="elevBtn" class="btn small hidden" data-i18n="elevate">Riavvia come amministratore</button>
+      <div class="tabs">
+        <button id="tabEasy" class="tab active" data-i18n="tabEasy">Easy</button>
+        <button id="tabAdv" class="tab" data-i18n="tabAdv">Advanced</button>
+        <button id="tabLore" class="tab" data-i18n="tabLore">Storia</button>
+      </div>
+      <button id="langBtn" class="lang">IT</button>
+    </div>
+  </header>
+
+  <!-- EASY -->
+  <section id="viewEasy">
+    <div class="stats">
+      <div class="stat"><span class="k" data-i18n="processes">Processi</span><span id="stProc" class="v">–</span></div>
+      <div class="stat"><span class="k" data-i18n="ramFree">RAM libera</span><span id="stRam" class="v">–</span></div>
+    </div>
+
+    <div class="cards">
+      <button id="btnGaming" class="card primary">
+        <span class="card-title" data-i18n="cardGaming">Kill 'em All</span>
+        <span class="card-sub" data-i18n="cardGamingSub">Chiude tutto il superfluo per giocare</span>
+        <span class="card-meta" id="metaGaming"></span>
+      </button>
+      <button id="btnBench" class="card">
+        <span class="card-title" data-i18n="cardBench">Bench</span>
+        <span class="card-sub" data-i18n="cardBenchSub">Chiude anche gli strumenti di misura</span>
+        <span class="card-meta" id="metaBench"></span>
+      </button>
+      <button id="btnRestore" class="card">
+        <span class="card-title" data-i18n="cardRestore">Ripristino</span>
+        <span class="card-sub" data-i18n="cardRestoreSub">Riapre app e servizi chiusi</span>
+        <span class="card-meta" id="metaRestore"></span>
+      </button>
+    </div>
+
+    <div class="row opts">
+      <label class="chk"><input type="checkbox" id="chkDry" /> <span data-i18n="dryRun">Dry run (non chiude nulla)</span></label>
+      <span id="flagChips" class="chips"></span>
+    </div>
+
+    <div id="progress" class="progress hidden">
+      <div class="p-head"><span id="pPhase">–</span><span id="pPct">0%</span><span id="pTime" class="muted">0s</span></div>
+      <div class="p-bar"><div id="pFill"></div></div>
+      <div id="pCur" class="p-cur">–</div>
+      <pre id="pLog" class="p-log"></pre>
+    </div>
+
+    <div id="result" class="result hidden"></div>
+  </section>
+
+  <!-- ADVANCED -->
+  <section id="viewAdv" class="hidden">
+    <div class="panel">
+      <div class="panel-title" data-i18n="flagsTitle">Interruttori</div>
+      <div class="flags">
+        <label class="chk"><input type="checkbox" id="fOverlay" /> <span data-i18n="fOverlay">Tieni NVIDIA Overlay</span></label>
+        <label class="chk"><input type="checkbox" id="fHermes" /> <span data-i18n="fHermes">Tieni Hermes</span></label>
+        <label class="chk"><input type="checkbox" id="fEdge" /> <span data-i18n="fEdge">Non chiudere Edge</span></label>
+        <label class="chk"><input type="checkbox" id="fSteam" /> <span data-i18n="fSteam">Chiudi anche Steam</span></label>
+        <label class="chk"><input type="checkbox" id="fStream" /> <span data-i18n="fStream">Tieni Apollo/Sunshine</span></label>
+      </div>
+    </div>
+
+    <div class="row toolbar">
+      <input id="search" class="search" data-i18n-ph="searchPh" placeholder="Cerca processo..." />
+      <button id="btnRefresh" class="btn small" data-i18n="refresh">Aggiorna</button>
+      <span id="svcCount" class="muted"></span>
+      <span id="classCounts" class="chips"></span>
+    </div>
+
+    <div class="table-wrap">
+      <table class="tbl">
+        <thead>
+          <tr>
+            <th data-i18n="colName">Nome</th>
+            <th data-i18n="colClass">Classe</th>
+            <th class="num" data-i18n="colProc">Proc</th>
+            <th class="num" data-i18n="colMb">MB</th>
+            <th data-i18n="colPath">Percorso</th>
+            <th data-i18n="colAction">Regola</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- LORE -->
+  <section id="viewLore" class="hidden">
+    <div id="loreBody" class="lore-body"></div>
+  </section>
+
+  <footer class="bottom">
+    <span id="paths" class="paths"></span>
+    <span id="statusMsg" class="muted"></span>
+    <span id="footVer" class="verfoot"></span>
+  </footer>
+
+  <div id="onboard" class="modal hidden">
+    <div id="obBox" class="modal-box"></div>
+  </div>
+</div>
+<script src="app.js"></script>
+</body>
+</html>

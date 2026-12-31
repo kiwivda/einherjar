@@ -1,0 +1,84 @@
+# Einherjar — Gaming Mode
+
+App Windows portatile (Tauri 2 + Rust) che prima di giocare chiude processi e servizi non
+essenziali e li rimette a posto dopo. Il nome viene dagli *einherjar*: i guerrieri caduti
+scelti da Odino che ogni sera cadono a Valhalla e ogni mattina risorgono — come i processi
+fra un *Kill 'em All* e un *Ripristino*.
+
+## Cosa fa
+
+- **Kill 'em All** — chiude app, servizi e strumenti di telemetria che non servono mentre giochi;
+  Docker Desktop e WSL compresi (con attesa dello spegnimento e dei vmmem).
+- **Bench** — come sopra, più la chiusura degli strumenti di misura (RivaTuner, overlay…).
+- **Ripristino** — riavvia i servizi fermi e riapre le app chiuse, dallo stato salvato in
+  `state.json`. Idempotente, con esito per voce.
+- **Dry run** — non tocca nulla, scrive solo il piano nel log.
+- **Elevazione** — i servizi richiedono l'amministratore: il badge lo dice e il pulsante
+  «Riavvia come amministratore» rilancia l'app con l'UAC.
+- **Log JSONL** per ogni run e ogni ripristino (`%LOCALAPPDATA%\Einherjar\logs`).
+
+## Interfaccia
+
+- **Easy** — i tre pulsanti, la casella Dry run e la riga degli **interruttori**:
+  - i 5 interruttori di base (Overlay NVIDIA, Hermes, Edge, Steam, Apollo/Sunshine)
+    compaiono solo se il software è installato su questo PC (o se il valore è stato
+    cambiato dal default);
+  - **interruttori utente** scelti dall'utente (`chips` in `config.json`), con on/off e ✕;
+  - **`+ aggiungi`** per promuovere un programma (nome con autocompletamento) a interruttore,
+    con azione *chiudi* o *tieni*.
+- **Advanced** — tabella dei processi classificati (chiudi / condizionale / tieni / gestito /
+  nuovo) con regola per riga (chiudi · tieni · reset), ricerca, i 5 flag, numero servizi.
+- **Storia** — il mito degli einherjar raccontato in tre tavole illustrate (IT/EN).
+- **Onboarding** al primo avvio: benvenuto + scelta dei programmi da mettere in evidenza
+  (si può esplicitamente saltare). Finché non è completato, il modale è bloccante.
+- **Stato attivo** (gaming/bench non ancora ripristinato): la card *Ripristino* si accende
+  in oro e mostra «ripristino in sospeso dal …».
+
+## CLI (stesso exe, scriptabile)
+
+    einherjar.exe gaming [--dry-run] [--json] [--keep-hermes] [--keep-edge]
+                         [--kill-steam] [--keep-streaming] [--no-keep-overlay]
+                         [--extra-kill NOME ...] [--extra-keep NOME ...]
+    einherjar.exe bench  [stesse opzioni]
+    einherjar.exe restore [--dry-run] [--json]
+    einherjar.exe classify [--json]
+    einherjar.exe status
+    einherjar.exe --selftest
+
+## Build
+
+Requisiti: toolchain Rust MSVC (`rustup`), Windows 11 (WebView2 già presente).
+Il frontend è HTML/CSS/JS puro: nessun bundler, nessun npm.
+
+    cd src-tauri
+    cargo build --release
+    cp target/release/einherjar.exe ../dist/einherjar.exe
+
+`dist/` non è versionata: l'exe si ricompila dal sorgente.
+
+## Dove stanno i dati
+
+- Config: `%APPDATA%\Einherjar\config.json`
+  (`lang`, `flags`, `extra_kill`, `extra_keep`, `chips`, `onboarded`)
+- Stato del ripristino: `%APPDATA%\Einherjar\state.json`
+- Log: `%LOCALAPPDATA%\Einherjar\logs\{run,restore,dryrun}-*.jsonl`, `selftest.json`
+
+## Struttura
+
+    src-tauri/src/engine.rs   motore: regole, fasi, snapshot, ripristino, log
+    src-tauri/src/rules.rs    liste compilate (da gaming-mode.ps1)
+    src-tauri/src/sys.rs      Win32: processi, servizi, elevazione, lancia unelevated
+    src-tauri/src/main.rs     CLI + comandi Tauri (async + spawn_blocking)
+    ui/                       index.html, app.js, style.css, logo, lore/*.webp
+
+## Note
+
+- I comandi Tauri sono `async` + `spawn_blocking`: un comando sincrono bloccherebbe il
+  thread della GUI (finestra bianca durante l'esecuzione).
+- Il motore non tocca mai sé stesso: né i propri antenati, né i discendenti WebView2 della
+  propria finestra (`skip-self` nel log).
+- Le illustrazioni della tab Storia sono generate in locale (ComfyUI + FLUX.2 Klein).
+
+## Licenza
+
+MIT — vedi [LICENSE](LICENSE). Andrea Varetto ([kiwivda](https://github.com/kiwivda)).

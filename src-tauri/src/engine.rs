@@ -1,0 +1,1118 @@
+// Motore Einherjar: snapshot, regole, piano, esecuzione, stato, restore, log.
+use crate::rules;
+use crate::sys;
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::path::PathBuf;
+use std::time::{Duration, Instant};
+
+pub const DATA_DIR_NAME: &str = "Einherjar";
+
+pub fn data_dir() -> PathBuf {
+    PathBuf::from(std::env::var("APPDATA").unwrap_or_else(|_| ".".into())).join(DATA_DIR_NAME)
+}
+pub fn log_dir() -> PathBuf {
+    PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_else(|_| ".".into()))
+        .join(DATA_DIR_NAME)
+        .join("logs")
+}
+pub fn stamp() -> String {
+    chrono::Local::now().format("%Y%m%d_%H%M%S").to_string()
+}
+pub fn now_iso() -> String {
+    chrono::Local::now().to_rfc3339()
+}
+
+// ---------------------------------------------------------------------------
+// Config / Flag / Stato
+// ---------------------------------------------------------------------------
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Flags {
+    pub keep_overlay: bool,
+    pub keep_hermes: bool,
+    pub keep_edge: bool,
+    pub kill_steam: bool,
+    pub keep_streaming: bool,
+}
+impl Default for Flags {
+    fn default() -> Self {
+        Self { keep_overlay: true, keep_hermes: false, keep_edge: false, kill_steam: false, keep_streaming: false }
+    }
+}
+
+/// Interruttore scelto dall'utente: un programma messo "in evidenza" nella riga
+/// dei chip in Easy. action: "kill" (predefinito: chiudilo) | "keep" (tienilo).
+/// Lo stato on/off vive nelle liste extra_kill / extra_keep.
+#[derive(Clone, Serialize, Deserialize)]
+pub struct Chip {
+    pub name: String,
+    #[serde(default = "def_kill")]
+    pub action: String,
+}
+fn def_kill() -> String {
+    "kill".into()
+}
+
+#[derive(Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Config {
+    pub lang: String,
+    pub flags: Flags,
+    pub extra_kill: Vec<String>,
+    pub extra_keep: Vec<String>,
+    pub chips: Vec<Chip>,
+    /// true dopo che l'utente ha completato (o saltato esplicitamente) l'onboarding
+    pub onboarded: bool,
+}
+impl Default for Config {
+    fn default() -> Self {
+        Self { lang: "it".into(), flags: Flags::default(), extra_kill: vec![], extra_keep: vec![], chips: vec![], onboarded: false }
+    }
+}
+
+pub fn config_path() -> PathBuf {
+    data_dir().join("config.json")
+}
+pub fn load_config() -> Config {
+    match fs::read_to_string(config_path()) {
+        Ok(txt) => serde_json::from_str::<Config>(&txt).unwrap_or_default(),
+        Err(_) => Config::default(),
+    }
+}
+pub fn save_config(cfg: &Config) -> bool {
+    let _ = fs::create_dir_all(data_dir());
+    match serde_json::to_string_pretty(cfg) {
+        Ok(txt) => fs::write(config_path(), txt).is_ok(),
+        Err(_) => false,
+    }
+}
+
+#[derive(Clone, Serialize, Deserialize, Default)]
+pub struct AppEntry {
+    pub name: String,
+    pub path: String,
+    pub cmd: String,
+}
+#[derive(Clone, Serialize, Deserialize, Default)]
+pub struct HermesState {
+    pub killed: bool,
+    pub desktop_path: String,
+    pub gateway: bool,
+}
+#[derive(Clone, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct State {
+    pub active: bool,
+    pub since: String,
+    pub updated: String,
+    pub services: Vec<String>,
+    pub apps: Vec<AppEntry>,
+    pub docker: bool,
+    pub wsl: bool,
+    pub hermes: HermesState,
+    pub bench: bool,
+}
+pub fn state_path() -> PathBuf {
+    data_dir().join("state.json")
+}
+pub fn load_state() -> State {
+    match fs::read_to_string(state_path()) {
+        Ok(txt) => serde_json::from_str::<State>(&txt).unwrap_or_default(),
+        Err(_) => State::default(),
+    }
+}
+pub fn save_state(st: &State) {
+    let _ = fs::create_dir_all(data_dir());
+    let mut s = st.clone();
+    s.updated = now_iso();
+    if let Ok(txt) = serde_json::to_string_pretty(&s) {
+        let _ = fs::write(state_path(), txt);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Snapshot processi
+// ---------------------------------------------------------------------------
+#[derive(Clone)]
+pub struct ProcInfo {
+    pub pid: u32,
+    pub ppid: u32,
+    pub name: String,
+    pub exe: String,
+    pub cmd: String,
+    pub mem_mb: f64,
+    pub session: u32,
+}
+
+pub fn norm(name: &str) -> String {
+    let mut s = name.trim().to_lowercase();
+    if s.ends_with(".exe") {
+        s.truncate(s.len() - 4);
+    }
+    s
+}
+
+pub fn snapshot() -> Vec<ProcInfo> {
+    let mut s = sysinfo::System::new_all();
+    s.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    s.processes()
+        .iter()
+        .map(|(pid, p)| ProcInfo {
+            pid: pid.as_u32(),
+            ppid: p.parent().map(|x| x.as_u32()).unwrap_or(0),
+            name: norm(&p.name().to_string_lossy()),
+            exe: p.exe().map(|x| x.to_string_lossy().to_string()).unwrap_or_default(),
+            cmd: p.cmd().iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>().join(" "),
+            mem_mb: p.memory() as f64 / 1048576.0,
+            session: p.session_id().map(|x| x.as_u32()).unwrap_or(u32::MAX),
+        })
+        .collect()
+}
+
+#[derive(Clone, Serialize)]
+pub struct Stats {
+    pub count: usize,
+    pub free_mb: u64,
+    pub total_mb: u64,
+}
+pub fn stats(procs: usize) -> Stats {
+    let mut s = sysinfo::System::new();
+    s.refresh_memory();
+    Stats { count: procs, free_mb: s.free_memory() / 1048576, total_mb: s.total_memory() / 1048576 }
+}
+
+
+/// Quali dei 5 interruttori hanno senso su questo PC (software installato/rilevato).
+/// Usato dalla UI per mostrare solo i chip pertinenti; l'utente puo' comunque
+/// avere un flag visibile se l'ha cambiato dal default.
+pub fn flag_presence() -> Vec<String> {
+    use std::path::Path;
+    let mut out: Vec<String> = Vec::new();
+    let pf = std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".into());
+    let pf86 = std::env::var("ProgramFiles(x86)").unwrap_or_else(|_| "C:\\Program Files (x86)".into());
+    let local = std::env::var("LOCALAPPDATA").unwrap_or_default();
+    let has_file = |p: String| Path::new(&p).exists();
+
+    if has_file(format!("{pf86}\\Microsoft\\Edge\\Application\\msedge.exe"))
+        || has_file(format!("{pf}\\Microsoft\\Edge\\Application\\msedge.exe"))
+    {
+        out.push("keep_edge".into());
+    }
+    if has_file(format!("{pf86}\\Steam\\steam.exe")) || has_file(format!("{pf}\\Steam\\steam.exe")) {
+        out.push("kill_steam".into());
+    }
+    if has_file(format!("{pf}\\NVIDIA Corporation\\NVIDIA App\\CEF\\NVIDIA Overlay.exe"))
+        || has_file(format!("{pf}\\NVIDIA Corporation\\NVIDIA Overlay\\CEF\\NVIDIA Overlay.exe"))
+        || has_file(format!("{pf86}\\NVIDIA Corporation\\NVIDIA Overlay\\CEF\\NVIDIA Overlay.exe"))
+    {
+        out.push("keep_overlay".into());
+    }
+    if Path::new(&format!("{local}\\hermes\\hermes-agent")).exists() {
+        out.push("keep_hermes".into());
+    }
+    let svcs = sys::enum_services();
+    let has_svc = svcs.iter().any(|s| {
+        s.name.eq_ignore_ascii_case("ApolloService") || s.name.eq_ignore_ascii_case("sunshine")
+    });
+    if has_svc
+        || has_file(format!("{pf}\\Sunshine\\sunshine.exe"))
+        || has_file(format!("{pf}\\Apollo\\sunshine.exe"))
+    {
+        out.push("keep_streaming".into());
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Regole
+// ---------------------------------------------------------------------------
+pub fn app_conditional(name: &str) -> bool {
+    matches!(name, "msedge" | "nvidia overlay" | "steam" | "sunshine" | "encoderserver")
+}
+
+pub fn app_target(name: &str, flags: &Flags, cfg: &Config) -> bool {
+    if rules::KILL_APPS.contains(&name) || cfg.extra_kill.iter().any(|x| x == name) {
+        return true;
+    }
+    match name {
+        "msedge" => !flags.keep_edge,
+        "nvidia overlay" => !flags.keep_overlay,
+        "steam" => flags.kill_steam,
+        "sunshine" | "encoderserver" => !flags.keep_streaming,
+        _ => false,
+    }
+}
+
+pub fn is_denied(name: &str, cfg: &Config, bench: bool) -> bool {
+    if bench && rules::BENCH_TARGETS.contains(&name) {
+        return false;
+    }
+    if cfg.extra_keep.iter().any(|x| x == name) {
+        return true;
+    }
+    if cfg.extra_kill.iter().any(|x| x == name) {
+        return false;
+    }
+    rules::DENY_NAMES.contains(&name)
+}
+
+
+/// Normalizza la command line da salvare/riusare per riaprire un'app:
+/// i figli Chromium (--type=...) vengono salvati senza argomenti; alcuni nomi
+/// hanno argomenti di sessione che non vanno ripassati.
+pub fn clean_cmd(name: &str, cmd: &str) -> String {
+    let low = cmd.to_lowercase();
+    if low.contains("--type=") || low.contains("--utility-sub-type") || low.contains("--gpu-process") {
+        return String::new();
+    }
+    if matches!(name, "snippingtool" | "javaw" | "msedge" | "telegram") {
+        return String::new();
+    }
+    cmd.to_string()
+}
+
+fn restart_ok(name: &str, exe: &str) -> bool {
+    if exe.is_empty() {
+        return false;
+    }
+    let low = exe.to_lowercase();
+    if low.starts_with("c:\\windows\\") {
+        return false;
+    }
+    if low.contains("\\appdata\\local\\hermes\\") {
+        return false;
+    }
+    if rules::NO_RESTART.contains(&name) {
+        return false;
+    }
+    true
+}
+
+pub fn class_of(name: &str, flags: &Flags, cfg: &Config) -> String {
+    let _ = flags;
+    if rules::BENCH_TARGETS.contains(&name) {
+        return "bench".into();
+    }
+    if cfg.extra_keep.iter().any(|x| x == name) {
+        return "keep".into();
+    }
+    if cfg.extra_kill.iter().any(|x| x == name) {
+        return "kill".into();
+    }
+    if rules::DENY_NAMES.contains(&name) {
+        return "keep".into();
+    }
+    if rules::KILL_APPS.contains(&name) {
+        return "kill".into();
+    }
+    if app_conditional(name) {
+        return "cond".into();
+    }
+    if rules::NO_RESTART.contains(&name) {
+        return "managed".into();
+    }
+    const KNOWN: &[&str] = &[
+        "hermes", "runtimebroker", "taskmgr", "svchost", "powershell", "cmd", "conhost", "explorer", "dwm",
+        "steamwebhelper", "uplaywebcore", "upc", "ubisoftconnect", "steam", "discord",
+    ];
+    if KNOWN.contains(&name) {
+        return "keep".into();
+    }
+    "new".into()
+}
+
+#[derive(Clone, Serialize)]
+pub struct ClassRow {
+    pub name: String,
+    pub class: String,
+    pub count: u32,
+    pub mb: u64,
+    pub path: String,
+}
+
+pub fn classify(flags: &Flags, cfg: &Config) -> Vec<ClassRow> {
+    let snap = snapshot();
+    group_rows(&snap, 1, flags, cfg)
+}
+
+fn group_rows(snap: &[ProcInfo], session: u32, flags: &Flags, cfg: &Config) -> Vec<ClassRow> {
+    let mut map: HashMap<String, (u32, f64, String)> = HashMap::new();
+    for p in snap.iter().filter(|p| p.session == session) {
+        let e = map.entry(p.name.clone()).or_insert((0, 0.0, p.exe.clone()));
+        e.0 += 1;
+        e.1 += p.mem_mb;
+        if e.2.is_empty() {
+            e.2 = p.exe.clone();
+        }
+    }
+    let mut rows: Vec<ClassRow> = map
+        .into_iter()
+        .map(|(name, (count, mb, path))| ClassRow {
+            class: class_of(&name, flags, cfg),
+            name,
+            count,
+            mb: mb.round() as u64,
+            path,
+        })
+        .collect();
+    rows.sort_by(|a, b| b.mb.cmp(&a.mb));
+    rows
+}
+
+
+/// Nomi dei servizi che verrebbero fermati (per la UI / anteprima).
+pub fn service_plan(bench: bool, flags: &Flags) -> Vec<String> {
+    let svcs = sys::enum_services();
+    let mut patterns: Vec<&str> = Vec::new();
+    patterns.extend(rules::STOP_SERVICES.iter());
+    patterns.extend(rules::STOP_SERVICES_EXTRA.iter());
+    if bench {
+        patterns.extend(rules::BENCH_SERVICES.iter());
+    }
+    let mut out = Vec::new();
+    for s in svcs.iter().filter(|s| s.running) {
+        let matched = patterns.iter().any(|pat| rules::like(&s.name, pat) || rules::like(&s.display, pat));
+        if !matched {
+            continue;
+        }
+        if s.name == "ApolloService" && flags.keep_streaming {
+            continue;
+        }
+        let bench_svc = bench && rules::BENCH_SERVICES.contains(&s.name.as_str());
+        if !bench_svc && rules::service_protected(&s.name.to_lowercase()) {
+            continue;
+        }
+        out.push(s.name.clone());
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
+// Eventi e log
+// ---------------------------------------------------------------------------
+#[derive(Clone, Serialize)]
+pub struct Ev {
+    pub phase: String,
+    pub pct: u32,
+    pub current: String,
+    pub elapsed: u64,
+    pub line: Option<String>,
+}
+
+pub struct Log {
+    pub path: PathBuf,
+    pub lines: Vec<String>,
+    pub enabled: bool,
+}
+impl Log {
+    pub fn new(prefix: &str, enabled: bool) -> Log {
+        let _ = fs::create_dir_all(log_dir());
+        let path = log_dir().join(format!("{}-{}.jsonl", prefix, stamp()));
+        Log { path, lines: Vec::new(), enabled }
+    }
+    pub fn push(&mut self, v: serde_json::Value) {
+        if self.enabled {
+            self.lines.push(v.to_string());
+        }
+    }
+    pub fn flush(&self) {
+        if self.enabled && !self.lines.is_empty() {
+            let _ = fs::write(&self.path, self.lines.join("\n") + "\n");
+        }
+    }
+    pub fn append(&self, v: serde_json::Value) {
+        if self.enabled {
+            use std::io::Write;
+            if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(&self.path) {
+                let _ = writeln!(f, "{}", v);
+            }
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Serialize, Deserialize)]
+pub enum Mode {
+    Gaming,
+    Bench,
+}
+
+pub struct Runner<'a> {
+    pub mode: Mode,
+    pub flags: Flags,
+    pub cfg: Config,
+    pub dry_run: bool,
+    pub cb: &'a dyn Fn(Ev),
+    pub t0: Instant,
+    pub killed: u32,
+    pub freed_mb: f64,
+    pub stopped_svcs: u32,
+    pub state: State,
+    pub log: Log,
+    pub chain: HashSet<u32>,
+    pub dead: HashSet<u32>,
+}
+
+impl<'a> Runner<'a> {
+    pub fn bench(&self) -> bool {
+        self.mode == Mode::Bench
+    }
+    pub fn emit(&self, phase: &str, pct: u32, current: &str) {
+        (self.cb)(Ev {
+            phase: phase.into(),
+            pct,
+            current: current.into(),
+            elapsed: self.t0.elapsed().as_secs(),
+            line: None,
+        });
+    }
+    pub fn say(&mut self, msg: &str, phase: &str, pct: u32) {
+        let elapsed = self.t0.elapsed().as_secs();
+        (self.cb)(Ev { phase: phase.into(), pct, current: msg.into(), elapsed, line: Some(msg.into()) });
+    }
+    /// Processi da non toccare mai: noi stessi, i nostri antenati e i nostri
+    /// discendenti (i processi WebView2 della nostra finestra!).
+    fn self_chain(snap: &[ProcInfo]) -> HashSet<u32> {
+        let mut chain = HashSet::new();
+        let map: HashMap<u32, u32> = snap.iter().map(|p| (p.pid, p.ppid)).collect();
+        let me = std::process::id();
+        let mut cur = me;
+        for _ in 0..64 {
+            if !chain.insert(cur) {
+                break;
+            }
+            match map.get(&cur) {
+                Some(pp) if *pp != 0 => cur = *pp,
+                _ => break,
+            }
+        }
+        // discendenti (BFS sui figli)
+        let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+        for p in snap {
+            children.entry(p.ppid).or_default().push(p.pid);
+        }
+        let mut queue = std::collections::VecDeque::new();
+        queue.push_back(me);
+        while let Some(id) = queue.pop_front() {
+            if let Some(kids) = children.get(&id) {
+                for k in kids {
+                    if chain.insert(*k) {
+                        queue.push_back(*k);
+                    }
+                }
+            }
+        }
+        chain
+    }
+
+    /// WebView2 della nostra stessa finestra: restano vivi anche se il padre cambia.
+    fn is_own_webview(p: &ProcInfo) -> bool {
+        p.name == "msedgewebview2" && p.cmd.to_lowercase().contains("einherjar")
+    }
+
+    fn log_kill(&mut self, p: &ProcInfo, mode: &str) {
+        let restart = restart_ok(&p.name, &p.exe)
+            && (rules::KILL_APPS.contains(&p.name.as_str())
+                || self.cfg.extra_kill.iter().any(|x| x == &p.name)
+                || app_conditional(&p.name)
+                || rules::BENCH_TARGETS.contains(&p.name.as_str()));
+        self.log.push(serde_json::json!({
+            "t": "kill", "name": p.name, "pid": p.pid, "path": p.exe, "cmd": p.cmd,
+            "ws": (p.mem_mb * 10.0).round() / 10.0, "mode": mode, "restart": restart, "session": p.session
+        }));
+        if restart {
+            let exists = self.state.apps.iter().any(|a| a.path.eq_ignore_ascii_case(&p.exe));
+            if !exists {
+                self.state.apps.push(AppEntry { name: p.name.clone(), path: p.exe.clone(), cmd: clean_cmd(&p.name, &p.cmd) });
+            }
+        }
+    }
+
+    /// Chiude un processo: ritorna true se e' stato "pianificato/chiuso".
+    pub fn kill(&mut self, p: &ProcInfo, mode: &str) -> bool {
+        if self.dead.contains(&p.pid) {
+            return false;
+        }
+        if is_denied(&p.name, &self.cfg, self.bench()) {
+            self.log.push(serde_json::json!({"t":"skip-deny","name":p.name,"pid":p.pid}));
+            return false;
+        }
+        if self.chain.contains(&p.pid) || Self::is_own_webview(p) {
+            self.log.push(serde_json::json!({"t":"skip-self","name":p.name,"pid":p.pid}));
+            return false;
+        }
+        self.log_kill(p, mode);
+        self.dead.insert(p.pid);
+        self.killed += 1;
+        self.freed_mb += p.mem_mb;
+        if self.dry_run {
+            return true;
+        }
+        if mode == "graceful" {
+            let posted = sys::close_main_window(p.pid);
+            if posted {
+                let mut waited = 0;
+                while waited < 15 {
+                    // attende la chiusura fino a 1.5 s
+                    let alive = snapshot().iter().any(|x| x.pid == p.pid);
+                    if !alive {
+                        return true;
+                    }
+                    std::thread::sleep(Duration::from_millis(100));
+                    waited += 1;
+                }
+            }
+            sys::terminate(p.pid);
+        } else {
+            sys::terminate(p.pid);
+        }
+        true
+    }
+
+    fn tree_pids(root: u32, snap: &[ProcInfo]) -> Vec<u32> {
+        let mut children: HashMap<u32, Vec<u32>> = HashMap::new();
+        for p in snap {
+            children.entry(p.ppid).or_default().push(p.pid);
+        }
+        let mut out = Vec::new();
+        let mut queue = std::collections::VecDeque::new();
+        queue.push_back(root);
+        while let Some(id) = queue.pop_front() {
+            if out.contains(&id) {
+                continue;
+            }
+            out.push(id);
+            if let Some(kids) = children.get(&id) {
+                for k in kids {
+                    queue.push_back(*k);
+                }
+            }
+        }
+        out.sort_unstable_by(|a, b| b.cmp(a));
+        out
+    }
+
+    fn kill_by_name(&mut self, names: &[&str], snap: &[ProcInfo], mode: &str) -> u32 {
+        let mut n = 0;
+        for p in snap {
+            if names.contains(&p.name.as_str()) && self.kill(p, mode) {
+                n += 1;
+            }
+        }
+        n
+    }
+
+    // ---------------- fasi ----------------
+    fn phase_docker(&mut self) {
+        let snap = snapshot();
+        let running = snap.iter().any(|p| p.name == "docker desktop" || p.name == "com.docker.backend");
+        self.log.push(serde_json::json!({"t":"docker","was":running}));
+        if !running {
+            return;
+        }
+        self.say("[1/6] Docker Desktop: chiusura pulita...", "docker", 2);
+        self.state.docker = true;
+        if !self.dry_run {
+            let exe = snap
+                .iter()
+                .find(|p| p.name == "docker desktop" && !p.exe.is_empty())
+                .map(|p| p.exe.clone())
+                .unwrap_or_else(|| "C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe".into());
+            sys::run_hidden(&exe, &["--quit"]);
+            let mut sec = 0;
+            while sec < 25 {
+                let alive = snapshot().iter().any(|p| p.name == "com.docker.backend");
+                if !alive {
+                    break;
+                }
+                self.emit("docker", 2 + (sec as u32 * 23 / 50), &format!("Clean-up Docker Desktop ({}s)", sec));
+                std::thread::sleep(Duration::from_secs(1));
+                sec += 1;
+            }
+            let mut sec2 = 0;
+            while sec2 < 8 {
+                let alive = snapshot().iter().any(|p| p.name == "docker desktop");
+                if !alive {
+                    break;
+                }
+                self.emit("docker", 25 + (sec2 as u32 * 5 / 16), &format!("Uscita Docker Desktop ({}s)", sec2));
+                std::thread::sleep(Duration::from_millis(600));
+                sec2 += 1;
+            }
+        }
+        let snap2 = snapshot();
+        self.kill_by_name(
+            &["docker desktop", "com.docker.backend", "com.docker.build", "docker", "docker-agent", "com.docker.proxy", "vpnkit"],
+            &snap2,
+            "force",
+        );
+    }
+
+    fn phase_wsl(&mut self) {
+        let snap = snapshot();
+        let any = snap.iter().any(|p| matches!(p.name.as_str(), "vmmemwsl" | "wslhost" | "wslrelay" | "msrdc" | "wsl"));
+        self.log.push(serde_json::json!({"t":"wsl","was":any}));
+        if !any {
+            return;
+        }
+        self.say("[2/6] WSL: shutdown e rilascio RAM...", "wsl", 30);
+        self.state.wsl = true;
+        let vm_mb: f64 = snap.iter().filter(|p| p.name.starts_with("vmmem")).map(|p| p.mem_mb).sum();
+        self.log.push(serde_json::json!({"t":"wsl","was":true,"vmmemMB":vm_mb.round()}));
+        if !self.dry_run {
+            sys::run_hidden("wsl.exe", &["--shutdown"]);
+            let mut sec = 0;
+            while sec < 12 {
+                let alive = snapshot().iter().any(|p| p.name.starts_with("vmmem"));
+                if !alive {
+                    break;
+                }
+                self.emit("wsl", 32 + (sec as u32 * 13 / 24), &format!("Spegnimento WSL ({}s)", sec));
+                std::thread::sleep(Duration::from_secs(1));
+                sec += 1;
+            }
+        }
+        let snap2 = snapshot();
+        self.kill_by_name(&["wslhost", "wslrelay", "msrdc", "wsl"], &snap2, "force");
+        self.freed_mb += vm_mb;
+    }
+
+    fn phase_hermes(&mut self) {
+        if self.flags.keep_hermes {
+            self.log.push(serde_json::json!({"t":"hermes","killed":false,"reason":"flag"}));
+            return;
+        }
+        self.say("[3/6] Hermes (desktop + MCP + gateway): chiusura...", "hermes", 48);
+        let snap = snapshot();
+        let mut roots: Vec<ProcInfo> = snap
+            .iter()
+            .filter(|p| p.name == "hermes" || (p.cmd.contains("hermes_cli.main gateway")))
+            .cloned()
+            .collect();
+        let mut desktop = String::new();
+        let mut gateway = false;
+        for r in &roots {
+            if r.cmd.contains("hermes_cli.main gateway") {
+                gateway = true;
+            }
+            if r.name == "hermes" && desktop.is_empty() && !r.exe.is_empty() {
+                desktop = r.exe.clone();
+            }
+        }
+        if desktop.is_empty() {
+            let p = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default())
+                .join("hermes\\hermes-agent\\apps\\desktop\\release\\win-unpacked\\Hermes.exe");
+            if p.exists() {
+                desktop = p.to_string_lossy().to_string();
+            }
+        }
+        for r in roots.drain(..) {
+            let tree = Self::tree_pids(r.pid, &snap);
+            for id in tree {
+                if let Some(p) = snap.iter().find(|x| x.pid == id) {
+                    self.kill(p, "tree");
+                }
+            }
+        }
+        let snap2 = snapshot();
+        for p in snap2.iter().filter(|p| {
+            p.exe.to_lowercase().contains("\\appdata\\local\\hermes\\")
+                || p.cmd.to_lowercase().contains("youtube-mcp")
+                || matches!(p.name.as_str(), "uv" | "uvx" | "mcp-for-blender")
+        }) {
+            self.kill(p, "force");
+        }
+        self.log.push(serde_json::json!({"t":"hermes","killed":true,"gateway":gateway,"desktopPath":desktop}));
+        self.state.hermes = HermesState { killed: true, desktop_path: desktop, gateway };
+    }
+
+    fn phase_apps(&mut self) {
+        self.say("[4/6] Applicazioni non necessarie...", "apps", 52);
+        let snap = snapshot();
+        let targets: Vec<ProcInfo> = snap.iter().filter(|p| p.session == 1).cloned().collect();
+        let total = targets.len().max(1) as u32;
+        for (i, p) in targets.iter().enumerate() {
+            if (i as u32) % 8 == 0 {
+                self.emit("apps", 52 + (i as u32 * 14 / total), &format!("Chiusura {}", p.name));
+            }
+            if !app_target(&p.name, &self.flags, &self.cfg) {
+                continue;
+            }
+            // javaw: solo quello di MonitorSoftware
+            if p.name == "javaw" && !p.cmd.to_lowercase().contains("monitorsoftware") {
+                continue;
+            }
+            let mode = if rules::KILL_GRACEFUL.contains(&p.name.as_str()) { "graceful" } else { "force" };
+            if self.kill(p, mode) {
+                self.say(&format!("   - {}", p.name), "apps", 52);
+            }
+        }
+        self.log.append(serde_json::json!({"t":"state","kind":"apps"}));
+    }
+
+    fn phase_services(&mut self) {
+        self.say("[5/6] Servizi di contorno (temporaneo, non disabilitati)...", "svc", 66);
+        let svcs = sys::enum_services();
+        let running: Vec<&sys::SvcInfo> = svcs.iter().filter(|s| s.running).collect();
+        let total = running.len().max(1) as u32;
+        let mut patterns: Vec<&str> = Vec::new();
+        patterns.extend(rules::STOP_SERVICES.iter());
+        patterns.extend(rules::STOP_SERVICES_EXTRA.iter());
+        if self.bench() {
+            patterns.extend(rules::BENCH_SERVICES.iter());
+        }
+        let mut stopped: Vec<String> = Vec::new();
+        for (i, s) in running.iter().enumerate() {
+            if (i as u32) % 5 == 0 {
+                self.emit("svc", 68 + (i as u32 * 22 / total), &format!("Servizio {}", s.name));
+            }
+            let matched = patterns.iter().any(|pat| rules::like(&s.name, pat) || rules::like(&s.display, pat));
+            if !matched {
+                continue;
+            }
+            if s.name == "ApolloService" && self.flags.keep_streaming {
+                continue;
+            }
+            let bench_svc = self.bench() && rules::BENCH_SERVICES.contains(&s.name.as_str());
+            if !bench_svc && rules::service_protected(&s.name.to_lowercase()) {
+                continue;
+            }
+            self.log.push(serde_json::json!({"t":"svc","name":s.name,"display":s.display,"action":"stop"}));
+            self.say(&format!("   - servizio {}", s.name), "svc", 66);
+            let ok = if self.dry_run { true } else { sys::service_stop(&s.name) };
+            if ok {
+                if !self.state.services.iter().any(|x| x == &s.name) {
+                    self.state.services.push(s.name.clone());
+                }
+                stopped.push(s.name.clone());
+                self.stopped_svcs += 1;
+            } else {
+                self.log.push(serde_json::json!({"t":"svc-fail","name":s.name}));
+            }
+        }
+        let _ = stopped;
+    }
+
+    fn phase_bench(&mut self) {
+        if !self.bench() {
+            return;
+        }
+        self.say("[5b] BENCH: Aquasuite, HWiNFO, Afterburner/RTSS, PresentMon, NVIDIA containers, GameInput...", "bench", 88);
+        let snap = snapshot();
+        for p in snap
+            .iter()
+            .filter(|p| rules::BENCH_TARGETS.contains(&p.name.as_str()))
+        {
+            if self.kill(p, "bench") {
+                self.say(&format!("   - {}", p.name), "bench", 88);
+            }
+        }
+        self.state.bench = true;
+    }
+
+    fn phase_second_pass(&mut self) {
+        self.say("[6/6] Verifica e seconda passata...", "final", 92);
+        if self.dry_run {
+            return;
+        }
+        std::thread::sleep(Duration::from_secs(2));
+        let snap = snapshot();
+        for p in snap.iter().filter(|p| p.session == 1) {
+            if !app_target(&p.name, &self.flags, &self.cfg) {
+                continue;
+            }
+            if p.name == "javaw" && !p.cmd.to_lowercase().contains("monitorsoftware") {
+                continue;
+            }
+            if self.kill(p, "force2") {
+                self.say(&format!("   - {}", p.name), "final", 92);
+            }
+        }
+    }
+}
+
+#[derive(Clone, Serialize, Default)]
+pub struct Summary {
+    pub mode: String,
+    pub dry_run: bool,
+    pub before_count: usize,
+    pub after_count: usize,
+    pub before_free_mb: u64,
+    pub after_free_mb: u64,
+    pub killed: u32,
+    pub freed_mb: u64,
+    pub services: u32,
+    pub elapsed_s: u64,
+    pub log_path: String,
+    pub survivors: Vec<ClassRow>,
+}
+
+pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(Ev)) -> Summary {
+    let t0 = Instant::now();
+    cb(Ev { phase: "init".into(), pct: 1, current: "Scansione processi...".into(), elapsed: 0, line: Some("Avvio scansione processi...".into()) });
+    let snap0 = snapshot();
+    let before = stats(snap0.len());
+    let log = Log::new(if dry_run { "dryrun" } else { "run" }, true);
+    let mut prev = load_state();
+    if !prev.active {
+        prev = State::default();
+        prev.since = now_iso();
+    }
+    let log_path = log.path.to_string_lossy().to_string();
+    let mut r = Runner {
+        mode,
+        flags: flags.clone(),
+        cfg: cfg.clone(),
+        dry_run,
+        cb,
+        t0,
+        killed: 0,
+        freed_mb: 0.0,
+        stopped_svcs: 0,
+        state: prev,
+        log,
+        chain: Runner::self_chain(&snap0),
+        dead: HashSet::new(),
+    };
+    r.log.push(serde_json::json!({
+        "t":"header","ts":now_iso(),"bench":r.bench(),"dryrun":dry_run,
+        "before":{"count":before.count,"freeMB":before.free_mb,"totalMB":before.total_mb}
+    }));
+    if matches!(mode, Mode::Bench) {
+        r.state.bench = true;
+    }
+    r.phase_docker();
+    r.phase_wsl();
+    r.phase_hermes();
+    r.phase_apps();
+    r.phase_services();
+    r.phase_bench();
+    r.phase_second_pass();
+    r.emit("final", 96, "Riepilogo");
+
+    let snap1 = snapshot();
+    let after = stats(snap1.len());
+    let survivors = group_rows(&snap1, 1, flags, cfg).into_iter().take(8).collect::<Vec<_>>();
+    let elapsed = r.t0.elapsed().as_secs();
+    r.log.push(serde_json::json!({
+        "t":"summary","after":{"count":after.count,"freeMB":after.free_mb},"killedCount":r.killed,
+        "killedMB":r.freed_mb.round(),"dryrun":dry_run,"bench":r.bench(),"elapsed":elapsed
+    }));
+    if !dry_run {
+        r.state.active = true;
+        save_state(&r.state);
+    }
+    r.log.flush();
+    r.emit("done", 100, "Completato");
+    Summary {
+        mode: if r.bench() { "bench".into() } else { "gaming".into() },
+        dry_run,
+        before_count: before.count,
+        after_count: after.count,
+        before_free_mb: before.free_mb,
+        after_free_mb: after.free_mb,
+        killed: r.killed,
+        freed_mb: r.freed_mb.round() as u64,
+        services: r.stopped_svcs,
+        elapsed_s: elapsed,
+        log_path,
+        survivors,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// RESTORE
+// ---------------------------------------------------------------------------
+#[derive(Clone, Serialize, Default)]
+pub struct RestoreOutcome {
+    pub dry_run: bool,
+    pub source: String,
+    pub services_ok: Vec<String>,
+    pub services_warn: Vec<String>,
+    pub apps: Vec<String>,
+    pub skipped: Vec<String>,
+    pub hermes: Vec<String>,
+    pub docker: bool,
+    pub elapsed_s: u64,
+}
+
+fn running_names() -> Vec<String> {
+    snapshot().iter().map(|p| p.name.clone()).collect()
+}
+
+fn strip_args(cmd: &str, path: &str) -> String {
+    let c = cmd.trim();
+    let p = path.trim();
+    let lowc = c.to_lowercase();
+    let lowp = p.to_lowercase();
+    if lowc.starts_with(&lowp) {
+        let rest = c[p.len()..].trim().to_string();
+        return rest.trim_matches('"').to_string();
+    }
+    if lowc.starts_with(&format!("\"{}\"", lowp)) {
+        let rest = c[p.len() + 2..].trim().to_string();
+        return rest.trim_matches('"').to_string();
+    }
+    String::new()
+}
+
+pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> RestoreOutcome {
+    let t0 = Instant::now();
+    let mut out = RestoreOutcome { dry_run, ..Default::default() };
+    let mut log = Log::new(if dry_run { "restore-dryrun" } else { "restore" }, true);
+    let st = load_state();
+    log.push(serde_json::json!({"t":"restore-start","dryrun":dry_run,"source":if st.active {"state.json"} else {"none"}}));
+    if !st.active {
+        out.source = "nessuno stato attivo".into();
+        return out;
+    }
+    out.source = format!("state.json (dal {})", st.since);
+    let names = running_names();
+    // servizi
+    let total = st.services.len().max(1) as u32;
+    for (i, name) in st.services.iter().enumerate() {
+        let _ = cb(Ev {
+            phase: "restore".into(),
+            pct: 10 + (i as u32 * 50 / total),
+            current: format!("servizio {}", name),
+            elapsed: t0.elapsed().as_secs(),
+            line: None,
+        });
+        let state = sys::service_state(name);
+        if state == 4 {
+            continue;
+        }
+        if dry_run {
+            out.services_ok.push(name.clone());
+            continue;
+        }
+        let ok = sys::service_start(name);
+        log.push(serde_json::json!({"t":"svc","name":name,"action":"start","ok":ok}));
+        if ok {
+            out.services_ok.push(name.clone());
+        } else {
+            let stype = sys::service_start_type(name);
+            if stype == 3 {
+                out.services_warn.push(format!("{} (parte su richiesta)", name));
+            } else {
+                out.services_warn.push(format!("{} (ancora fermo)", name));
+            }
+        }
+    }
+    // app
+    let mut seen: HashSet<String> = HashSet::new();
+    for a in &st.apps {
+        if a.path.is_empty() || seen.contains(&a.path.to_lowercase()) {
+            continue;
+        }
+        seen.insert(a.path.to_lowercase());
+        let low = a.path.to_lowercase();
+        if low.starts_with("c:\\windows\\") || low.contains("\\appdata\\local\\hermes\\") {
+            continue;
+        }
+        if rules::NO_RESTART.contains(&a.name.as_str()) {
+            continue;
+        }
+        if !std::path::Path::new(&a.path).exists() {
+            continue;
+        }
+        let stem = norm(
+            std::path::Path::new(&a.path)
+                .file_stem()
+                .map(|x| x.to_string_lossy().to_string())
+                .unwrap_or_default()
+                .as_str(),
+        );
+        if names.contains(&stem) {
+            out.skipped.push(format!("{} (gia' in esecuzione)", a.name));
+            continue;
+        }
+        let args = strip_args(&clean_cmd(&a.name, &a.cmd), &a.path);
+        if dry_run {
+            out.apps.push(a.name.clone());
+            continue;
+        }
+        let started = sys::launch_unelevated(&a.path, &args);
+        log.push(serde_json::json!({"t":"app","name":a.name,"path":a.path,"ok":started}));
+        if started {
+            out.apps.push(a.name.clone());
+        }
+    }
+    // docker
+    if st.docker {
+        let exe = "C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe";
+        if std::path::Path::new(exe).exists() {
+            out.docker = true;
+            if !dry_run {
+                sys::launch_unelevated(exe, "");
+            }
+        }
+    }
+    // hermes
+    let snap = snapshot();
+    let gw_up = snap.iter().any(|p| p.cmd.contains("hermes_cli.main gateway"));
+    if st.hermes.killed {
+        let vbs = PathBuf::from(std::env::var("APPDATA").unwrap_or_default())
+            .join("Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Hermes_Gateway.vbs");
+        let vbs2 = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default())
+            .join("hermes\\gateway-service\\Hermes_Gateway.vbs");
+        let vbs = if vbs.exists() { vbs } else { vbs2 };
+        if !gw_up && vbs.exists() {
+            out.hermes.push("gateway".into());
+            if !dry_run {
+                if sys::is_admin() {
+                    sys::launch_unelevated(&vbs.to_string_lossy(), "");
+                } else {
+                    sys::run_hidden("wscript.exe", &[&vbs.to_string_lossy()]);
+                }
+                std::thread::sleep(Duration::from_secs(3));
+            }
+        }
+        let desktop = if !st.hermes.desktop_path.is_empty() && std::path::Path::new(&st.hermes.desktop_path).exists() {
+            st.hermes.desktop_path.clone()
+        } else {
+            PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default())
+                .join("hermes\\hermes-agent\\apps\\desktop\\release\\win-unpacked\\Hermes.exe")
+                .to_string_lossy()
+                .to_string()
+        };
+        let desktop_up = names.contains(&"hermes".to_string());
+        if !desktop_up && std::path::Path::new(&desktop).exists() {
+            out.hermes.push("desktop".into());
+            if !dry_run {
+                sys::launch_unelevated(&desktop, "");
+            }
+        }
+    }
+    out.elapsed_s = t0.elapsed().as_secs();
+    log.push(serde_json::json!({"t":"restore-end","ok":out.services_ok.len(),"warn":out.services_warn.len(),"apps":out.apps.len(),"elapsed":out.elapsed_s}));
+    log.flush();
+    if !dry_run {
+        let mut done = st.clone();
+        done.active = false;
+        save_state(&done);
+        let _ = cb(Ev { phase: "restore".into(), pct: 100, current: "Ripristino completato".into(), elapsed: out.elapsed_s, line: None });
+    }
+    out
+}
+
+pub fn latest_run_log() -> Option<PathBuf> {
+    let dir = log_dir();
+    let mut best: Option<(std::time::SystemTime, PathBuf)> = None;
+    if let Ok(rd) = fs::read_dir(&dir) {
+        for e in rd.flatten() {
+            let n = e.file_name().to_string_lossy().to_string();
+            if n.starts_with("run-") && n.ends_with(".jsonl") {
+                if let Ok(md) = e.metadata() {
+                    if let Ok(t) = md.modified() {
+                        if best.as_ref().map(|(bt, _)| t > *bt).unwrap_or(true) {
+                            best = Some((t, e.path()));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    best.map(|(_, p)| p)
+}

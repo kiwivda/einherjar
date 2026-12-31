@@ -1,0 +1,33 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Build release
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml
+
+      - name: Smoke test
+        run: |
+          ./src-tauri/target/release/einherjar.exe --version
+          ./src-tauri/target/release/einherjar.exe classify --json | Out-Null
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: einherjar-windows-x64
+          path: src-tauri/target/release/einherjar.exe

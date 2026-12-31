@@ -1,0 +1,378 @@
+// Win32 helpers: privilegi, processi/servizi, chiusura gentile, avvio non elevato.
+use std::os::windows::process::CommandExt;
+use std::os::windows::ffi::OsStrExt;
+use std::process::Command;
+
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
+pub fn wide(s: &str) -> Vec<u16> {
+    std::ffi::OsStr::new(s).encode_wide().chain(std::iter::once(0)).collect()
+}
+
+pub fn is_admin() -> bool {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Foundation::{CloseHandle, HANDLE};
+        use windows_sys::Win32::Security::{GetTokenInformation, TokenElevation, TOKEN_ELEVATION, TOKEN_QUERY};
+        use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
+        let mut token: HANDLE = std::ptr::null_mut();
+        if OpenProcessToken(GetCurrentProcess(), TOKEN_QUERY, &mut token) == 0 {
+            return false;
+        }
+        let mut elevation = TOKEN_ELEVATION { TokenIsElevated: 0 };
+        let mut ret_len: u32 = 0;
+        let ok = GetTokenInformation(
+            token,
+            TokenElevation,
+            &mut elevation as *mut TOKEN_ELEVATION as *mut core::ffi::c_void,
+            std::mem::size_of::<TOKEN_ELEVATION>() as u32,
+            &mut ret_len,
+        );
+        CloseHandle(token);
+        ok != 0 && elevation.TokenIsElevated != 0
+    }
+    #[cfg(not(windows))]
+    false
+}
+
+pub fn terminate(pid: u32) -> bool {
+    unsafe {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
+        let h = OpenProcess(PROCESS_TERMINATE, 0, pid);
+        if h.is_null() {
+            return false;
+        }
+        let ok = TerminateProcess(h, 1) != 0;
+        CloseHandle(h);
+        ok
+    }
+}
+
+struct CloseCtx {
+    pid: u32,
+    posted: bool,
+}
+
+unsafe extern "system" fn close_cb(hwnd: windows_sys::Win32::Foundation::HWND, lparam: isize) -> i32 {
+    use windows_sys::Win32::UI::WindowsAndMessaging::{
+        GetWindow, GetWindowThreadProcessId, IsWindowVisible, PostMessageW, GW_OWNER, WM_CLOSE,
+    };
+    let ctx = &mut *(lparam as *mut CloseCtx);
+    let mut wpid: u32 = 0;
+    GetWindowThreadProcessId(hwnd, &mut wpid);
+    if wpid != ctx.pid || IsWindowVisible(hwnd) == 0 {
+        return 1;
+    }
+    if !GetWindow(hwnd, GW_OWNER).is_null() {
+        return 1;
+    }
+    let _ = PostMessageW(hwnd, WM_CLOSE, 0, 0);
+    ctx.posted = true;
+    1
+}
+
+/// Manda WM_CLOSE alla finestra principale del processo (se ne ha una visibile).
+pub fn close_main_window(pid: u32) -> bool {
+    unsafe {
+        use windows_sys::Win32::UI::WindowsAndMessaging::EnumWindows;
+        let mut ctx = CloseCtx { pid, posted: false };
+        EnumWindows(Some(close_cb), &mut ctx as *mut CloseCtx as isize);
+        ctx.posted
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Servizi (SCM)
+// ---------------------------------------------------------------------------
+#[derive(Clone)]
+pub struct SvcInfo {
+    pub name: String,
+    pub display: String,
+    pub running: bool,
+}
+
+fn to_string_wide(p: *const u16) -> String {
+    if p.is_null() {
+        return String::new();
+    }
+    unsafe {
+        let mut len = 0usize;
+        while *p.add(len) != 0 {
+            len += 1;
+        }
+        String::from_utf16_lossy(std::slice::from_raw_parts(p, len))
+    }
+}
+
+pub fn enum_services() -> Vec<SvcInfo> {
+    unsafe {
+        use windows_sys::Win32::System::Services::*;
+        let mut out = Vec::new();
+        let hscm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_CONNECT | SC_MANAGER_ENUMERATE_SERVICE);
+        if hscm.is_null() {
+            return out;
+        }
+        let mut needed: u32 = 0;
+        let mut returned: u32 = 0;
+        let mut resume: u32 = 0;
+        let mut buf: Vec<u8> = vec![0; 256 * 1024];
+        let ok = EnumServicesStatusExW(
+            hscm,
+            SC_ENUM_PROCESS_INFO,
+            SERVICE_WIN32,
+            SERVICE_STATE_ALL,
+            buf.as_mut_ptr(),
+            buf.len() as u32,
+            &mut needed,
+            &mut returned,
+            &mut resume,
+            std::ptr::null(),
+        );
+        if ok != 0 {
+            let slice = std::slice::from_raw_parts(buf.as_ptr() as *const ENUM_SERVICE_STATUS_PROCESSW, returned as usize);
+            for e in slice {
+                let name = to_string_wide(e.lpServiceName);
+                let display = to_string_wide(e.lpDisplayName);
+                let running = e.ServiceStatusProcess.dwCurrentState == SERVICE_RUNNING;
+                out.push(SvcInfo { name, display, running });
+            }
+        }
+        CloseServiceHandle(hscm);
+        out
+    }
+}
+
+fn open_service(name: &str, access: u32) -> (isize, isize) {
+    // ritorna (hscm, hsvc) come raw handles (null = 0)
+    unsafe {
+        use windows_sys::Win32::System::Services::*;
+        let hscm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_CONNECT) as isize;
+        if hscm == 0 {
+            return (0, 0);
+        }
+        let wn = wide(name);
+        let hsvc = OpenServiceW(hscm as _, wn.as_ptr(), access) as isize;
+        (hscm, hsvc)
+    }
+}
+
+pub fn service_state(name: &str) -> u32 {
+    unsafe {
+        use windows_sys::Win32::System::Services::*;
+        let (hscm, hsvc) = open_service(name, SERVICE_QUERY_STATUS);
+        if hsvc == 0 {
+            if hscm != 0 {
+                CloseServiceHandle(hscm as _);
+            }
+            return u32::MAX;
+        }
+        let mut ssp: SERVICE_STATUS_PROCESS = std::mem::zeroed();
+        let mut needed: u32 = 0;
+        let ok = QueryServiceStatusEx(
+            hsvc as _,
+            SC_STATUS_PROCESS_INFO,
+            &mut ssp as *mut _ as *mut u8,
+            std::mem::size_of::<SERVICE_STATUS_PROCESS>() as u32,
+            &mut needed,
+        );
+        CloseServiceHandle(hsvc as _);
+        CloseServiceHandle(hscm as _);
+        if ok == 0 {
+            u32::MAX
+        } else {
+            ssp.dwCurrentState
+        }
+    }
+}
+
+pub fn service_start_type(name: &str) -> u32 {
+    unsafe {
+        use windows_sys::Win32::System::Services::*;
+        let (hscm, hsvc) = open_service(name, SERVICE_QUERY_CONFIG);
+        if hsvc == 0 {
+            if hscm != 0 {
+                CloseServiceHandle(hscm as _);
+            }
+            return u32::MAX;
+        }
+        let mut buf = vec![0u64; 1024];
+        let mut needed: u32 = 0;
+        let ok = QueryServiceConfigW(
+            hsvc as _,
+            buf.as_mut_ptr() as *mut QUERY_SERVICE_CONFIGW,
+            (buf.len() * 8) as u32,
+            &mut needed,
+        );
+        CloseServiceHandle(hsvc as _);
+        CloseServiceHandle(hscm as _);
+        if ok == 0 {
+            u32::MAX
+        } else {
+            (*(buf.as_ptr() as *const QUERY_SERVICE_CONFIGW)).dwStartType
+        }
+    }
+}
+
+pub fn service_stop(name: &str) -> bool {
+    unsafe {
+        use windows_sys::Win32::System::Services::*;
+        let (hscm, hsvc) = open_service(name, SERVICE_STOP | SERVICE_QUERY_STATUS | SERVICE_ENUMERATE_DEPENDENTS);
+        if hsvc == 0 {
+            if hscm != 0 {
+                CloseServiceHandle(hscm as _);
+            }
+            return false;
+        }
+        let mut ss: SERVICE_STATUS = std::mem::zeroed();
+        let _ = ControlService(hsvc as _, SERVICE_CONTROL_STOP, &mut ss);
+        let mut waited = 0;
+        while waited < 100 {
+            let st = service_state(name);
+            if st != SERVICE_RUNNING && st != SERVICE_STOP_PENDING {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            waited += 1;
+        }
+        CloseServiceHandle(hsvc as _);
+        CloseServiceHandle(hscm as _);
+        service_state(name) != SERVICE_RUNNING
+    }
+}
+
+pub fn service_start(name: &str) -> bool {
+    unsafe {
+        use windows_sys::Win32::System::Services::*;
+        let (hscm, hsvc) = open_service(name, SERVICE_START | SERVICE_QUERY_STATUS);
+        if hsvc == 0 {
+            if hscm != 0 {
+                CloseServiceHandle(hscm as _);
+            }
+            return false;
+        }
+        let _ = StartServiceW(hsvc as _, 0, std::ptr::null());
+        let mut waited = 0;
+        while waited < 100 {
+            let st = service_state(name);
+            if st == SERVICE_RUNNING {
+                break;
+            }
+            if st == SERVICE_STOPPED && waited > 0 {
+                // riprova una volta: alcuni servizi partono lenti
+            }
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            waited += 1;
+        }
+        CloseServiceHandle(hsvc as _);
+        CloseServiceHandle(hscm as _);
+        service_state(name) == SERVICE_RUNNING
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Avvio processi
+// ---------------------------------------------------------------------------
+pub fn run_hidden(exe: &str, args: &[&str]) -> bool {
+    let mut c = Command::new(exe);
+    for a in args {
+        c.arg(a);
+    }
+    c.stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null())
+        .creation_flags(CREATE_NO_WINDOW);
+    c.spawn().is_ok()
+}
+
+fn split_args(s: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let mut cur = String::new();
+    let mut inq = false;
+    for ch in s.chars() {
+        match ch {
+            '"' => inq = !inq,
+            c if c.is_whitespace() && !inq => {
+                if !cur.is_empty() {
+                    out.push(std::mem::take(&mut cur));
+                }
+            }
+            c => cur.push(c),
+        }
+    }
+    if !cur.is_empty() {
+        out.push(cur);
+    }
+    out
+}
+
+/// Avvia un eseguibile con il token dell'utente normale (non elevato).
+/// Se siamo admin passa da explorer.exe (o da un .cmd temporaneo se servono argomenti).
+pub fn launch_unelevated(exe: &str, args: &str) -> bool {
+    if !is_admin() {
+        let mut c = Command::new(exe);
+        if !args.trim().is_empty() {
+            c.args(split_args(args));
+        }
+        c.stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .creation_flags(CREATE_NO_WINDOW);
+        return c.spawn().is_ok();
+    }
+    let explorer = format!("{}\\explorer.exe", std::env::var("WINDIR").unwrap_or_else(|_| "C:\\Windows".into()));
+    if args.trim().is_empty() {
+        return Command::new(&explorer)
+            .arg(format!("\"{exe}\""))
+            .spawn()
+            .is_ok();
+    }
+    let stamp = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis())
+        .unwrap_or(0);
+    let tmp = std::env::temp_dir().join(format!("einherjar-start-{stamp}.cmd"));
+    let content = format!(
+        "@echo off\r\nstart \"\" \"{}\" {}\r\ndel /q \"%~f0\" >nul 2>&1\r\n",
+        exe, args
+    );
+    if std::fs::write(&tmp, content).is_err() {
+        return false;
+    }
+    let ok = Command::new(&explorer)
+        .arg(format!("\"{}\"", tmp.to_string_lossy()))
+        .spawn()
+        .is_ok();
+    std::thread::sleep(std::time::Duration::from_millis(600));
+    ok
+}
+
+/// Rilancia l'exe corrente chiedendo UAC (runas).
+pub fn relaunch_admin() -> bool {
+    unsafe {
+        use windows_sys::Win32::UI::Shell::ShellExecuteW;
+        use windows_sys::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        let exe = std::env::current_exe().map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+        if exe.is_empty() {
+            return false;
+        }
+        let verb = wide("runas");
+        let file = wide(&exe);
+        let r = ShellExecuteW(
+            std::ptr::null_mut(),
+            verb.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            SW_SHOWNORMAL,
+        );
+        let ok = (r as isize) > 32;
+        if ok {
+            std::thread::spawn(|| {
+                std::thread::sleep(std::time::Duration::from_millis(600));
+                std::process::exit(0);
+            });
+        }
+        ok
+    }
+}

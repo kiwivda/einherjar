@@ -1,0 +1,28 @@
+# Changelog
+
+Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
+
+## [0.2.6] — 2026-12-31
+
+Prima importazione pubblica su GitHub.
+
+- Onboarding bloccante al primo avvio (`onboarded` in `config.json`): benvenuto + scelta dei
+  programmi da mettere in evidenza (lista processi nuovi + nome libero, azione chiudi/tieni),
+  con uscita esplicita «Salta: non metto nulla in evidenza».
+- Tab **Storia** bilingue (IT/EN) con tre tavole illustrate generate in locale (FLUX.2 Klein):
+  i prescelti, la sala dei caduti, alba e Ragnarök.
+- Chip degli interruttori pertinenti al PC: `flag_presence` rileva il software installato
+  (Edge, Steam, NVIDIA Overlay, Hermes, Apollo/Sunshine); i flag modificati restano visibili.
+- Interruttori utente (`chips`): `+ aggiungi` con autocompletamento dei processi, on/off
+  persistente, ✕ per rimuovere.
+- Versione nel footer a destra (`vX.Y.Z`), tile VERSIONE rimossa dalla riga statistiche.
+- Fix: barra a 100% in chiusura, comandi Tauri async (niente finestra bianca), WebView2
+  della propria finestra protetti dal motore (`skip-self`), log `restore-*.jsonl`.
+- Scrollbar scure con rune dorate; banner «ripristino in sospeso» rimosso (la card
+  Ripristino si accende e mostra la data).
+
+## Versioni precedenti (0.1.x – 0.2.5)
+
+Sviluppo locale, non taggato. Porting delle regole da `gaming-mode.ps1` in Rust, engine con
+fasi docker/wsl/hermes/app/passata-2/servizi, snapshot e ripristino con `state.json`, CLI
+scriptabile, GUI Tauri 2, `--selftest`, classificatore per tabella Advanced.

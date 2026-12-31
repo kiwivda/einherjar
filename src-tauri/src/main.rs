@@ -1,0 +1,331 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+mod engine;
+mod rules;
+mod sys;
+
+use engine::{ClassRow, Config, Ev, Flags, Mode, RestoreOutcome, State, Summary};
+use serde::Serialize;
+use std::fs;
+use tauri::Emitter;
+
+#[derive(Serialize)]
+struct SysState {
+    admin: bool,
+    processes: usize,
+    ram_total_mb: u64,
+    ram_free_mb: u64,
+    data_dir: String,
+    log_dir: String,
+    version: String,
+    state_active: bool,
+    state_since: String,
+    flags_present: Vec<String>,
+}
+
+fn current_state() -> SysState {
+    let snap = engine::snapshot();
+    let st = engine::stats(snap.len());
+    let saved = engine::load_state();
+    SysState {
+        admin: sys::is_admin(),
+        processes: st.count,
+        ram_total_mb: st.total_mb,
+        ram_free_mb: st.free_mb,
+        data_dir: engine::data_dir().to_string_lossy().to_string(),
+        log_dir: engine::log_dir().to_string_lossy().to_string(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        state_active: saved.active,
+        state_since: saved.since,
+        flags_present: engine::flag_presence(),
+    }
+}
+
+#[tauri::command]
+async fn system_state() -> SysState {
+    tauri::async_runtime::spawn_blocking(current_state).await.unwrap_or(SysState {
+        admin: false,
+        processes: 0,
+        ram_total_mb: 0,
+        ram_free_mb: 0,
+        data_dir: String::new(),
+        log_dir: String::new(),
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        state_active: false,
+        state_since: String::new(),
+        flags_present: Vec::new(),
+    })
+}
+
+#[tauri::command]
+fn get_config() -> Config {
+    engine::load_config()
+}
+
+#[tauri::command]
+fn set_config(cfg: Config) -> Config {
+    let mut c = cfg;
+    c.lang = if c.lang.to_lowercase().starts_with("en") { "en".into() } else { "it".into() };
+    engine::save_config(&c);
+    c
+}
+
+#[tauri::command]
+async fn classify() -> Vec<ClassRow> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let cfg = engine::load_config();
+        engine::classify(&cfg.flags, &cfg)
+    })
+    .await
+    .unwrap_or_default()
+}
+
+// I comandi sono async + spawn_blocking: il thread della GUI resta libero e la
+// finestra continua a ridisegnarsi mentre il motore lavora (altrimenti WebView2
+// va in finestra bianca fino a fine esecuzione).
+#[tauri::command]
+async fn run_mode(app: tauri::AppHandle, mode: String, dry_run: bool) -> Summary {
+    let cfg = engine::load_config();
+    let m = if mode == "bench" { Mode::Bench } else { Mode::Gaming };
+    tauri::async_runtime::spawn_blocking(move || {
+        let a = app.clone();
+        let cb = move |ev: Ev| {
+            let _ = a.emit("progress", ev);
+        };
+        engine::run(m, &cfg.flags, &cfg, dry_run, &cb)
+    })
+    .await
+    .unwrap_or_default()
+}
+
+#[tauri::command]
+async fn restore_now(app: tauri::AppHandle, dry_run: bool) -> RestoreOutcome {
+    tauri::async_runtime::spawn_blocking(move || {
+        let a = app.clone();
+        let cb = move |ev: Ev| {
+            let _ = a.emit("progress", ev);
+        };
+        engine::restore(dry_run, &cb)
+    })
+    .await
+    .unwrap_or_default()
+}
+
+#[tauri::command]
+fn relaunch_admin() -> bool {
+    sys::relaunch_admin()
+}
+
+#[tauri::command]
+async fn service_plan(bench: bool) -> Vec<String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let cfg = engine::load_config();
+        engine::service_plan(bench, &cfg.flags)
+    })
+    .await
+    .unwrap_or_default()
+}
+
+#[tauri::command]
+fn state_info() -> State {
+    engine::load_state()
+}
+
+// ---------------------------------------------------------------------------
+// CLI
+// ---------------------------------------------------------------------------
+fn con_print(s: &str) {
+    #[cfg(windows)]
+    unsafe {
+        use windows_sys::Win32::Storage::FileSystem::WriteFile;
+        use windows_sys::Win32::System::Console::{
+            AttachConsole, GetStdHandle, ATTACH_PARENT_PROCESS, STD_OUTPUT_HANDLE,
+        };
+        AttachConsole(ATTACH_PARENT_PROCESS);
+        for h in [STD_OUTPUT_HANDLE] {
+            let handle = GetStdHandle(h);
+            if handle.is_null() || handle == (-1isize) as _ {
+                continue;
+            }
+            let bytes = s.as_bytes();
+            let mut written = 0u32;
+            let _ = WriteFile(handle, bytes.as_ptr(), bytes.len() as u32, &mut written, std::ptr::null_mut());
+        }
+    }
+    #[cfg(not(windows))]
+    print!("{}", s);
+}
+
+fn cli_flags(args: &[String]) -> Flags {
+    let mut f = Flags::default();
+    if args.iter().any(|a| a == "--keep-hermes") {
+        f.keep_hermes = true;
+    }
+    if args.iter().any(|a| a == "--no-keep-overlay" || a == "--kill-overlay") {
+        f.keep_overlay = false;
+    }
+    if args.iter().any(|a| a == "--keep-edge") {
+        f.keep_edge = true;
+    }
+    if args.iter().any(|a| a == "--kill-steam") {
+        f.kill_steam = true;
+    }
+    if args.iter().any(|a| a == "--keep-streaming") {
+        f.keep_streaming = true;
+    }
+    f
+}
+
+fn cli_run(mode: Mode, args: &[String]) -> i32 {
+    let dry = args.iter().any(|a| a == "--dry-run");
+    let json = args.iter().any(|a| a == "--json");
+    let flags = cli_flags(args);
+    let cfg = engine::load_config();
+    let cb = |ev: Ev| {
+        if json {
+            return;
+        }
+        if let Some(line) = ev.line {
+            con_print(&format!("{}\n", line));
+        } else {
+            con_print(&format!("[{:>3}%] {} ({}) {}\n", ev.pct, ev.phase, ev.elapsed, ev.current));
+        }
+    };
+    let s = engine::run(mode, &flags, &cfg, dry, &cb);
+    if json {
+        con_print(&(serde_json::to_string_pretty(&s).unwrap_or_default() + "\n"));
+    } else {
+        con_print(&format!(
+            "\n== {} {} ==\nProcessi: {} -> {}\nRAM libera: {} -> {} MB\nChiusi: {} processi (~{} MB), servizi fermati: {}\nTempo: {}s\nLog: {}\n",
+            if dry { "DRY-RUN" } else { "ESEGUITO" },
+            if mode == Mode::Bench { "bench" } else { "gaming" },
+            s.before_count, s.after_count, s.before_free_mb, s.after_free_mb, s.killed, s.freed_mb, s.services, s.elapsed_s, s.log_path
+        ));
+    }
+    0
+}
+
+fn cli_restore(args: &[String]) -> i32 {
+    let dry = args.iter().any(|a| a == "--dry-run");
+    let json = args.iter().any(|a| a == "--json");
+    let cb = |ev: Ev| {
+        if json {
+            return;
+        }
+        if let Some(line) = ev.line {
+            con_print(&format!("{}\n", line));
+        }
+    };
+    let o = engine::restore(dry, &cb);
+    if json {
+        con_print(&(serde_json::to_string_pretty(&o).unwrap_or_default() + "\n"));
+    } else {
+        con_print(&format!(
+            "Ripristino {} - fonte: {}\nServizi ok: {}\nServizi warn: {}\nApp riaperte: {}\nSaltate: {}\nHermes: {}\nDocker: {}\nTempo: {}s\n",
+            if dry { "DRY-RUN" } else { "fatto" },
+            o.source,
+            o.services_ok.len(),
+            o.services_warn.join(", "),
+            o.apps.join(", "),
+            o.skipped.join(", "),
+            o.hermes.join(", "),
+            o.docker,
+            o.elapsed_s
+        ));
+    }
+    0
+}
+
+fn cli_audit(args: &[String]) -> i32 {
+    let cfg = engine::load_config();
+    let rows = engine::classify(&cfg.flags, &cfg);
+    if args.iter().any(|a| a == "--json") {
+        con_print(&(serde_json::to_string_pretty(&rows).unwrap_or_default() + "\n"));
+        return 0;
+    }
+    let mut counts: std::collections::BTreeMap<&str, usize> = std::collections::BTreeMap::new();
+    for r in &rows {
+        *counts.entry(r.class.as_str()).or_default() += 1;
+    }
+    let mut out = String::new();
+    out.push_str(&format!("AUDIT - {} nomi distinti\n", rows.len()));
+    for (k, v) in &counts {
+        out.push_str(&format!("  {:<8} {}\n", k, v));
+    }
+    out.push_str("\nNUOVI / non classificati:\n");
+    for r in rows.iter().filter(|r| r.class == "new").take(40) {
+        out.push_str(&format!("  {:>6} MB  {:>2}x  {:<30} {}\n", r.mb, r.count, r.name, r.path));
+    }
+    con_print(&out);
+    0
+}
+
+fn write_selftest() -> SysState {
+    let st = current_state();
+    let _ = fs::create_dir_all(engine::log_dir());
+    let out = engine::log_dir().join("selftest.json");
+    let _ = fs::write(&out, serde_json::to_string_pretty(&st).unwrap_or_default());
+    st
+}
+
+fn main() {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cmd = args.first().cloned().unwrap_or_default();
+
+    match cmd.as_str() {
+        "--selftest" => {
+            let st = write_selftest();
+            if args.iter().any(|a| a == "--print") {
+                con_print(&(serde_json::to_string_pretty(&st).unwrap_or_default() + "\n"));
+            }
+            return;
+        }
+        "--version" | "version" => {
+            con_print(&format!("Einherjar {}\n", env!("CARGO_PKG_VERSION")));
+            return;
+        }
+        "gaming" => {
+            std::process::exit(cli_run(Mode::Gaming, &args));
+        }
+        "bench" => {
+            std::process::exit(cli_run(Mode::Bench, &args));
+        }
+        "restore" => {
+            std::process::exit(cli_restore(&args));
+        }
+        "audit" => {
+            std::process::exit(cli_audit(&args));
+        }
+        "svc" => {
+            // debug: einherjar.exe svc <nome> [state|start|stop]
+            let name = args.get(1).cloned().unwrap_or_default();
+            let action = args.get(2).cloned().unwrap_or_else(|| "state".into());
+            let out = match action.as_str() {
+                "stop" => format!("stop {} -> {}\n", name, sys::service_stop(&name)),
+                "start" => format!("start {} -> {}\n", name, sys::service_start(&name)),
+                _ => format!("{} state={} start_type={}\n", name, sys::service_state(&name), sys::service_start_type(&name)),
+            };
+            con_print(&out);
+            std::process::exit(0);
+        }
+        _ => {}
+    }
+
+    let _ = fs::create_dir_all(engine::data_dir());
+    let _ = fs::create_dir_all(engine::log_dir());
+
+    tauri::Builder::default()
+        .invoke_handler(tauri::generate_handler![
+            system_state,
+            get_config,
+            set_config,
+            classify,
+            run_mode,
+            restore_now,
+            relaunch_admin,
+            service_plan,
+            state_info
+        ])
+        .run(tauri::generate_context!())
+        .expect("errore avvio Einherjar");
+}

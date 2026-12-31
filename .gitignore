@@ -1,0 +1,10 @@
+src-tauri/target/
+src-tauri/gen/
+dist/*.exe
+dist/*.bat
+*.new.exe
+*.log
+*.jsonl
+__pycache__/
+.DS_Store
+Thumbs.db
