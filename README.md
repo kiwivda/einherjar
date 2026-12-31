@@ -26,7 +26,13 @@ Onboarding al primo avvio (scelta dei programmi in evidenza, oppure salto esplic
 
 ![Onboarding](docs/screenshots/onboarding.webp)
 
-### Le tre tavole della scheda Storia
+### Le immagini della scheda Storia
+
+Banner (con titolo sovraimpresso):
+
+![Banner Storia](ui/lore/hero.webp)
+
+Le tre tavole:
 
 | I prescelti | La sala dei caduti | Alba e Ragnarök |
 |---|---|---|

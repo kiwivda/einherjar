@@ -379,6 +379,7 @@ function setView(v) {
 // ---------------------------------------------------------------- LORE
 const LORE = {
   it: {
+    hero: "lore/hero.webp",
     title: "Gli Einherjar",
     sub: "Coloro che ogni sera cadono, e ogni mattina risorgono.",
     pages: [
@@ -393,6 +394,7 @@ const LORE = {
     sources: "Fonti: Grímnismál 18–19, 23 · Vafþrúðnismál 51 · Gylfaginning 20–21, 36–41 (Edda poetica e Edda in prosa). Illustrazioni generate in locale con FLUX.2 Klein."
   },
   en: {
+    hero: "lore/hero.webp",
     title: "The Einherjar",
     sub: "Those who fall every evening, and rise again every morning.",
     pages: [
@@ -420,7 +422,7 @@ function renderLore() {
     </article>`).join("");
   $("loreBody").innerHTML = `
     <div class="lore-hero">
-      <img src="${L.pages[0].img}" alt="" />
+      <img src="${L.hero || L.pages[0].img}" alt="" />
       <div class="lore-hero-txt">
         <h2>${L.title}</h2>
         <p>${L.sub}</p>

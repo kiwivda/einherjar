@@ -2,6 +2,15 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.2.11] — 2027-01-01
+
+- **Storia — nuovo banner**: `ui/lore/hero.webp` (1792×768, generato in locale) dedicato al titolo:
+  Valhalla sulla sinistra, l'esercito degli einherjar nella piana, l'albero Yggdrasil con Odino a destra.
+  Prima il banner riusava la tavola «I prescelti» (prima e seconda immagine identiche).
+- Hero a tutta larghezza con titolo e sottotitolo **sovraimpressi e centrati** (velo radiale scuro per
+  la leggibilità); la tavola «I prescelti» resta solo nella sua pagina con il testo a lato.
+- README: aggiunto il banner nella gallery della Storia; screenshot aggiornato.
+
 ## [0.2.10] — 2027-01-01
 
 - **Storia**: immagini ingrandite (hero a metà schermo, tavole al 48% della riga) e testo sempre
