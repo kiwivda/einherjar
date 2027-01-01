@@ -120,11 +120,24 @@
   <footer class="bottom">
     <span id="paths" class="paths"></span>
     <span id="statusMsg" class="muted"></span>
-    <span id="footVer" class="verfoot"></span>
+    <button id="verBtn" class="verfoot" type="button"><span id="footVer"></span><span id="verDot" class="vdot hidden"></span></button>
   </footer>
 
   <div id="onboard" class="modal hidden">
     <div id="obBox" class="modal-box"></div>
+  </div>
+
+  <div id="updModal" class="modal hidden">
+    <div class="modal-box upd-box">
+      <h2 class="upd-title" data-i18n="updTitle">Aggiornamenti</h2>
+      <div id="updBody" class="upd-body"></div>
+      <div class="upd-actions">
+        <button id="updGo" class="btn primary hidden" data-i18n="updGo" data-i18n-title="tipUpdGo">Aggiorna e riavvia</button>
+        <button id="updRecheck" class="btn small" data-i18n="updCheck" data-i18n-title="tipUpdCheck">Controlla aggiornamenti</button>
+        <button id="updOpen" class="btn small" data-i18n="updOpen" data-i18n-title="tipUpdOpen">Apri su GitHub</button>
+        <button id="updClose" class="btn small" data-i18n="updClose" data-i18n-title="tipUpdClose">Chiudi</button>
+      </div>
+    </div>
   </div>
 </div>
 <script src="app.js"></script>

@@ -68,7 +68,19 @@ const I18N = {
     tipFHermes: "Tieni aperto Hermes durante il gaming",
     tipFEdge: "Tieni aperto Edge durante il gaming",
     tipFSteam: "Chiudi Steam durante il gaming",
-    tipFStream: "Tieni aperto Apollo/Sunshine durante il gaming"
+    tipFStream: "Tieni aperto Apollo/Sunshine durante il gaming",
+    updTitle: "Aggiornamenti",
+    updCurrent: "Versione attuale", updLatest: "Ultima release",
+    updAvailable: "aggiornamento disponibile", updUpToDate: "Sei all'ultima versione.",
+    updChecking: "Controllo gli aggiornamenti...",
+    updCheck: "Controlla aggiornamenti", updGo: "Aggiorna e riavvia", updOpen: "Apri su GitHub", updClose: "Chiudi",
+    updNotes: "Novit\u00e0",
+    updKeeps: "Le impostazioni restano: config.json e i log non vengono toccati.",
+    updDownloading: "Scarico l'aggiornamento...", updRestarting: "Riavvio per applicare l'aggiornamento...",
+    updErrPrefix: "Non riuscito: ",
+    tipVer: "Controlla gli aggiornamenti", tipVerNew: "Aggiornamento disponibile: ",
+    tipUpdGo: "Scarica, sostituisce l'exe e riavvia", tipUpdCheck: "Rilegge l'ultima release su GitHub",
+    tipUpdOpen: "Apre la pagina della release nel browser", tipUpdClose: "Chiude senza aggiornare"
   },
   en: {
     subtitle: "Gaming Mode", tabEasy: "Easy", tabAdv: "Advanced", tabLore: "Lore", tabHelp: "Manual", rerunOnboard: "Re-run onboarding",
@@ -137,7 +149,19 @@ const I18N = {
     tipFHermes: "Keep Hermes open while gaming",
     tipFEdge: "Keep Edge open while gaming",
     tipFSteam: "Close Steam while gaming",
-    tipFStream: "Keep Apollo/Sunshine open while gaming"
+    tipFStream: "Keep Apollo/Sunshine open while gaming",
+    updTitle: "Updates",
+    updCurrent: "Current version", updLatest: "Latest release",
+    updAvailable: "update available", updUpToDate: "You are on the latest version.",
+    updChecking: "Checking for updates...",
+    updCheck: "Check for updates", updGo: "Update and restart", updOpen: "Open on GitHub", updClose: "Close",
+    updNotes: "What's new",
+    updKeeps: "Your settings stay: config.json and logs are not touched.",
+    updDownloading: "Downloading the update...", updRestarting: "Restarting to apply the update...",
+    updErrPrefix: "Failed: ",
+    tipVer: "Check for updates", tipVerNew: "Update available: ",
+    tipUpdGo: "Downloads, swaps the exe and restarts", tipUpdCheck: "Re-reads the latest release on GitHub",
+    tipUpdOpen: "Opens the release page in the browser", tipUpdClose: "Closes without updating"
   }
 };
 
@@ -157,6 +181,9 @@ function applyLang() {
   document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = tr(el.dataset.i18n); });
   document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = tr(el.dataset.i18nPh); });
   document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = tr(el.dataset.i18nTitle); });
+  updTitle();
+  const um = $("updModal");
+  if (um && !um.classList.contains("hidden")) renderUpdateModal(false);
   $("langBtn").textContent = lang.toUpperCase();
   renderBadge(); renderBanner(); renderChips(); renderResult(); renderRows();
   if (view === "lore") renderLore();
@@ -589,6 +616,11 @@ einherjar.exe --version</pre>
       <tr><td><code>onboarded</code></td><td>false</td><td><code>false</code> → l'onboarding ricompare al prossimo avvio</td></tr>
       </table>
       <p>Nomi: <b>minuscolo, senza <code>.exe</code></b> (es. <code>obs64</code>, <code>spotify</code>, <code>nvidia overlay</code>, <code>msedge</code>); confronto esatto. La lista nera di sistema e la protezione dei servizi critici sono compilate nel programma e non si modificano dal config.</p>` },
+    { t: "Aggiornamenti", h: `<p>All'avvio Einherjar interroga GitHub (release <code>kiwivda/einherjar</code>). Se c'è una versione più nuova il numero di versione in basso a destra guadagna un <b>pallino dorato</b>; cliccandolo si apre il popup <b>Aggiornamenti</b> con versione attuale, ultima release e note.</p>
+      <ul><li><b>Aggiorna e riavvia</b>: scarica <code>einherjar.exe</code> dalla release, lo sostituisce a processo chiuso (lo script attende l'uscita, copia e riavvia) e lascia l'exe precedente come <code>einherjar.exe.old</code>. L'exe viene scaricato in <code>%LOCALAPPDATA%\\Einherjar\\updates\\</code>, log in <code>apply.log</code>.</li>
+      <li><b>Impostazioni</b>: <code>config.json</code> e <code>state.json</code> stanno in <code>%APPDATA%\\Einherjar</code>, fuori dall'exe: l'aggiornamento non li tocca. I campi nuovi mancanti prendono il default.</li>
+      <li><b>Se la cartella dell'exe non è scrivibile</b> (es. Program Files) l'app lo dice e propone di scaricare a mano dalla pagina GitHub.</li>
+      <li>Da riga di comando: <code>einherjar.exe check-update</code> stampa il JSON del controllo.</li></ul>` },
     { t: "state.json e log", h: `<ul>
       <li><code>%APPDATA%\\Einherjar\\state.json</code> — ripristino in sospeso: <code>active</code>, <code>since</code>, <code>updated</code>, <code>services[]</code>, <code>apps[{name, path, cmd}]</code>, <code>docker</code>, <code>wsl</code>, <code>hermes</code>, <code>bench</code>. Serve perché due run di fila o un run interrotto non facciano perdere i servizi fermi del primo.</li>
       <li><code>%LOCALAPPDATA%\\Einherjar\\logs\\</code> — <code>run-*.jsonl</code> / <code>dryrun-*.jsonl</code> (un JSON per riga: <code>header</code>, <code>docker</code>, <code>wsl</code>, <code>hermes</code>, <code>kill</code>, <code>skip-deny</code>, <code>skip-self</code>, <code>svc</code>, <code>svc-fail</code>, <code>summary</code>), <code>restore-*.jsonl</code> (esito ripristino), <code>selftest.json</code>.</li></ul>` },
@@ -664,6 +696,11 @@ einherjar.exe --version</pre>
       <tr><td><code>onboarded</code></td><td>false</td><td><code>false</code> → onboarding shows again next start</td></tr>
       </table>
       <p>Names: <b>lowercase, no <code>.exe</code></b> (e.g. <code>obs64</code>, <code>spotify</code>, <code>nvidia overlay</code>); exact match. The system blacklist and the critical-service protection are compiled in and cannot be changed from config.</p>` },
+    { t: "Updates", h: `<p>On startup Einherjar asks GitHub (release <code>kiwivda/einherjar</code>). If a newer version exists the version number in the bottom-right gets a <b>gold dot</b>; clicking it opens the <b>Updates</b> popup with current version, latest release and notes.</p>
+      <ul><li><b>Update and restart</b>: downloads <code>einherjar.exe</code> from the release, swaps it once the process has exited (a script waits, copies and restarts) and keeps the old exe as <code>einherjar.exe.old</code>. Download goes to <code>%LOCALAPPDATA%\\Einherjar\\updates\\</code>, log in <code>apply.log</code>.</li>
+      <li><b>Settings</b>: <code>config.json</code> and <code>state.json</code> live in <code>%APPDATA%\\Einherjar</code>, outside the exe: the update does not touch them. New missing fields take defaults.</li>
+      <li><b>If the exe folder is not writable</b> (e.g. Program Files) the app says so and suggests downloading by hand from the GitHub page.</li>
+      <li>From the command line: <code>einherjar.exe check-update</code> prints the check as JSON.</li></ul>` },
     { t: "state.json and logs", h: `<ul>
       <li><code>%APPDATA%\\Einherjar\\state.json</code> — pending restore: <code>active</code>, <code>since</code>, <code>updated</code>, <code>services[]</code>, <code>apps[]</code>, <code>docker</code>, <code>wsl</code>, <code>hermes</code>, <code>bench</code>.</li>
       <li><code>%LOCALAPPDATA%\\Einherjar\\logs\\</code> — <code>run-*.jsonl</code>, <code>dryrun-*.jsonl</code>, <code>restore-*.jsonl</code>, <code>selftest.json</code>.</li></ul>` },
@@ -857,6 +894,73 @@ function renderResult() {
   }
 }
 
+// ---------------------------------------------------------------- AGGIORNAMENTI
+let upd = null, updAt = 0, updBusy = false;
+const escHtml = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function updTitle() {
+  const b = $("verBtn");
+  if (!b) return;
+  b.title = upd && upd.has_update ? tr("tipVerNew") + "v" + upd.latest : tr("tipVer");
+}
+
+async function checkUpdate(show) {
+  if (updBusy && !show) return;
+  updBusy = true;
+  if (show) renderUpdateModal(true);
+  try {
+    const r = await window.__TAURI__.core.invoke("check_update");
+    upd = r || null;
+  } catch (e) {
+    upd = { current: (sys && sys.version) || "", latest: "", has_update: false, error: String(e || "errore") };
+  }
+  updAt = Date.now();
+  updBusy = false;
+  const dot = $("verDot");
+  if (dot) dot.classList.toggle("hidden", !(upd && upd.has_update));
+  updTitle();
+  if (!$("updModal").classList.contains("hidden")) renderUpdateModal(false);
+}
+
+function renderUpdateModal(checking) {
+  const b = $("updBody");
+  if (!b) return;
+  const go = $("updGo");
+  if (checking || !upd) {
+    b.innerHTML = `<p class="upd-state">${tr("updChecking")}</p>`;
+    go.classList.add("hidden");
+    return;
+  }
+  const cur = upd.current || (sys && sys.version) || "";
+  let html = `<div class="upd-rows"><span class="k">${tr("updCurrent")}</span><span class="v">v${escHtml(cur)}</span>`;
+  if (upd.error) {
+    html += `<span class="k">${tr("updLatest")}</span><span class="v upd-err">${escHtml(upd.error)}</span></div>`;
+    b.innerHTML = html;
+    go.classList.add("hidden");
+    return;
+  }
+  const lat = upd.latest || cur;
+  html += `<span class="k">${tr("updLatest")}</span><span class="v ${upd.has_update ? "new" : "upd-ok"}">v${escHtml(lat)}${upd.has_update ? " — " + tr("updAvailable") : ""}</span></div>`;
+  if (!upd.has_update) html += `<p class="upd-ok">${tr("updUpToDate")}</p>`;
+  if (upd.has_update) {
+    if (upd.notes) html += `<div class="upd-notes"><b>${tr("updNotes")}</b>\n${escHtml(upd.notes)}</div>`;
+    html += `<p class="upd-note">${tr("updKeeps")}</p>`;
+    go.classList.remove("hidden");
+    go.disabled = false;
+  } else {
+    go.classList.add("hidden");
+  }
+  b.innerHTML = html;
+}
+
+function openUpdateModal() {
+  const m = $("updModal");
+  if (!m) return;
+  m.classList.remove("hidden");
+  if (!upd || Date.now() - updAt > 600000) checkUpdate(true);
+  else renderUpdateModal(false);
+}
+
 async function boot() {
   try { cfg = await window.__TAURI__.core.invoke("get_config");
     normalizeChips(); } catch (e) { cfg = null; }
@@ -930,6 +1034,34 @@ async function boot() {
   $("elevBtn").addEventListener("click", async () => {
     try { await window.__TAURI__.core.invoke("relaunch_admin"); } catch (e) {}
   });
+
+  $("verBtn").addEventListener("click", openUpdateModal);
+  $("updClose").addEventListener("click", () => $("updModal").classList.add("hidden"));
+  $("updModal").addEventListener("click", (e) => { if (e.target === $("updModal")) $("updModal").classList.add("hidden"); });
+  $("updRecheck").addEventListener("click", () => checkUpdate(true));
+  $("updOpen").addEventListener("click", () => {
+    const url = (upd && upd.page) || "https://github.com/kiwivda/einherjar/releases";
+    window.__TAURI__.core.invoke("open_url", { url }).catch(() => {});
+  });
+  $("updGo").addEventListener("click", async () => {
+    if (updBusy) return;
+    updBusy = true;
+    $("updGo").disabled = true;
+    $("updBody").insertAdjacentHTML("beforeend", `<p id="updState" class="upd-state">${tr("updDownloading")}</p>`);
+    try {
+      await window.__TAURI__.core.invoke("apply_update");
+      const st = $("updState");
+      if (st) st.textContent = tr("updRestarting");
+      await window.__TAURI__.core.invoke("exit_now");
+    } catch (e) {
+      const st = $("updState");
+      if (st) st.textContent = tr("updErrPrefix") + (e && e.message ? e.message : e);
+      $("updGo").disabled = false;
+      updBusy = false;
+    }
+  });
+
+  checkUpdate(false);
 
   setInterval(refreshStats, 5000);
 

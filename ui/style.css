@@ -73,7 +73,10 @@ h1{margin:0;font-size:22px;letter-spacing:5px;color:var(--gold)}
 .cls-new{color:#cfc6b4;border-color:#463d33}
 .bottom{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:11px;color:var(--muted)}
 .paths{flex:1}
-.verfoot{color:var(--gold);letter-spacing:1.5px;font-weight:600;font-size:11px;opacity:.9;white-space:nowrap}
+.verfoot{color:var(--gold);letter-spacing:1.5px;font-weight:600;font-size:11px;opacity:.9;white-space:nowrap;background:none;border:0;padding:2px 4px;cursor:pointer;border-radius:6px;display:inline-flex;align-items:center;gap:6px}
+.verfoot:hover{border-color:var(--gold-dim);background:#17110d;opacity:1}
+.vdot{width:8px;height:8px;border-radius:50%;background:var(--gold);box-shadow:0 0 8px var(--gold);display:inline-block;animation:vpulse 1.6s ease-in-out infinite}
+@keyframes vpulse{0%,100%{opacity:1}50%{opacity:.3}}
 .paths{opacity:.7;user-select:text}
 .muted{color:var(--muted)}
 #viewEasy{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
@@ -188,3 +191,18 @@ input:checked + .mj::before{content:"";position:absolute;left:50%;bottom:1px;wid
 .btn.small.resetbtn{width:24px;height:24px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#b3a58c}
 .btn.small.resetbtn svg{flex:none;display:block}
 .btn.small.resetbtn.on{border-color:var(--gold);color:var(--gold);background:#1c150e}
+
+/* ---------- POPUP AGGIORNAMENTI ---------- */
+.upd-box{max-width:620px}
+.upd-title{margin:0 0 12px;color:var(--gold);letter-spacing:2px;font-size:19px}
+.upd-body{font-size:13px;color:var(--text);line-height:1.55}
+.upd-rows{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;margin-bottom:10px}
+.upd-rows .k{color:var(--muted);font-size:12px}
+.upd-rows .v{font-family:Consolas,monospace;font-size:12px}
+.upd-rows .v.new{color:var(--gold);font-weight:600}
+.upd-ok{color:var(--ok)}
+.upd-err{color:var(--red-hot)}
+.upd-notes{max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--panel2);font-size:12px;color:var(--muted);white-space:pre-wrap;margin:6px 0 10px}
+.upd-state{margin-top:8px;font-size:12px;color:var(--gold)}
+.upd-note{font-size:11px;color:var(--muted);margin-top:8px}
+.upd-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}

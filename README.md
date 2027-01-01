@@ -26,6 +26,11 @@ Onboarding al primo avvio (scelta dei programmi in evidenza, oppure salto esplic
 
 ![Onboarding](docs/screenshots/onboarding.webp)
 
+Popup degli aggiornamenti (si apre cliccando il numero di versione; il pallino dorato segnala
+quando una nuova release è disponibile):
+
+![Aggiornamenti](docs/screenshots/update.webp)
+
 ### Le immagini della scheda Storia
 
 Banner (con titolo sovraimpresso):
@@ -64,6 +69,9 @@ Le tre tavole:
     passare da «Tieni aperto» a «Chiudi» e ✕ per rimuoverli;
   - **`+ aggiungi`** per promuovere un programma (nome con autocompletamento) a interruttore,
     scegliendo se all'inizio va tenuto aperto o chiuso.
+- **Aggiornamenti** — controllo all'avvio: pallino dorato sul numero di versione, popup con
+  versione attuale / ultima release / note e pulsante «Aggiorna e riavvia» (scarica l'exe,
+  sostituisce a processo chiuso, riavvia). Le impostazioni in `%APPDATA%\Einherjar` restano.
 - **Advanced** — pannello **Azioni rapide** (5 caselle Mjolnir: martello alto = spento, abbassato = attivo),
   tabella dei processi (Chiudi · Tieni aperto · Gestito · Chiudi per Bench · Nuovo; le condizionali mostrano
   lo stato dato dai chip), colonna **Regola** con Chiudi · Tieni aperto · ↺ reset, ricerca, servizi, «Ripercorri onboarding».

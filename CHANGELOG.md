@@ -2,6 +2,24 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.3.0] — 2027-01-01
+
+- **Aggiornamenti**: all'avvio (e ogni 10 minuti quando apri il popup) Einherjar interroga le
+  release GitHub (`api.github.com/repos/kiwivda/einherjar/releases/latest` via `curl.exe`).
+  Se c'è una versione più nuova il **numero di versione** in basso a destra prende un
+  **pallino dorato** pulsante; cliccandolo si apre il popup **Aggiornamenti** con versione
+  attuale, ultima release, note e i pulsanti «Aggiorna e riavvia», «Controlla aggiornamenti»,
+  «Apri su GitHub», «Chiudi».
+- **Aggiorna e riavvia**: scarica `einherjar.exe` dalla release in
+  `%LOCALAPPDATA%\Einherjar\updates\` (verifica PE, niente doppi download), poi uno script
+  PowerShell nascosto aspetta l'uscita, mette l'exe corrente in `einherjar.exe.old`, copia il
+  nuovo e riavvia. L'app esce da sola. Se la cartella dell'exe non è scrivibile lo dice e
+  rimanda alla pagina GitHub.
+- **Impostazioni conservate**: `config.json`, `state.json` e i log stanno in `%APPDATA%\Einherjar`
+  / `%LOCALAPPDATA%\Einherjar\logs`, fuori dall'exe: l'aggiornamento non li tocca.
+- **CLI**: `einherjar.exe check-update` (JSON), `upd-download`, `upd-apply`.
+- Manuale in-app (nuova sezione Aggiornamenti), `MANUAL.md`, `README` e screenshot del popup.
+
 ## [0.2.12] — 2027-01-01
 
 - **Advanced — classe condizionale**: al posto della parola «Condizionale» il badge mostra lo stato

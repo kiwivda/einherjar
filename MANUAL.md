@@ -80,6 +80,9 @@ einherjar.exe restore [--dry-run] [--json]
 einherjar.exe audit   [--json]            alias: classify
 einherjar.exe status                      stato del sistema in JSON
 einherjar.exe svc <nome> [state|start|stop]
+einherjar.exe check-update              JSON: versione attuale, ultima release, note
+einherjar.exe upd-download              scarica l'exe dell'ultima release in updates/
+einherjar.exe upd-apply                 scarica e lancia lo script di sostituzione + riavvio
 einherjar.exe --selftest [--print]
 einherjar.exe --version
 ```
@@ -88,6 +91,17 @@ einherjar.exe --version
 - I flag CLI valgono **solo per quella esecuzione**; la configurazione permanente sta in `config.json`.
 - Un sottocomando sconosciuto apre la GUI (non dà errore): nei propri script usare solo quelli elencati.
 - `--keep-hermes` è prudente quando il comando parte da un terminale Hermes (la sessione stessa verrebbe chiusa).
+
+## Aggiornamenti
+
+All'avvio Einherjar interroga le release GitHub di `kiwivda/einherjar` (endpoint `releases/latest`, tramite `curl.exe`, nessuna dipendenza HTTP aggiunta). Se la release ha una versione SemVer più alta:
+
+- il numero di versione in basso a destra prende un **pallino dorato** pulsante (attributo `title` aggiornato: «Aggiornamento disponibile: vX.Y.Z»);
+- cliccando il numero si apre il popup **Aggiornamenti**: *Versione attuale*, *Ultima release*, note della release, promemoria che le impostazioni restano;
+- **Aggiorna e riavvia**: scarica l'asset `einherjar.exe` in `%LOCALAPPDATA%\Einherjar\updates\einherjar-<ver>.exe` (controlla che sia un PE, `MZ`), scrive `apply-update.ps1` nella stessa cartella e lo lancia nascosto: lo script aspetta l'uscita del processo (max 30 s), salva l'exe corrente come `einherjar.exe.old`, copia il nuovo, riparte e cancella script e download. L'app esce (`exit_now`). Esito in `%LOCALAPPDATA%\Einherjar\updates\apply.log`.
+- **Se la cartella dell'exe non è scrivibile** (es. `C:\Program Files`) l'app lo dice subito e suggerisce di scaricare a mano dalla pagina della release.
+- **Impostazioni**: `config.json` e `state.json` stanno in `%APPDATA%\Einherjar`, i log in `%LOCALAPPDATA%\Einherjar\logs`: nessuno di questi file viene toccato dall'aggiornamento. I campi nuovi mancanti in `config.json` prendono il default (serde `default`).
+- **Offline / rate limit GitHub**: il popup mostra l'errore (`Non riuscito: ...`) e resta il pulsante «Controlla aggiornamenti»; nessun blocco all'avvio.
 
 ## config.json
 

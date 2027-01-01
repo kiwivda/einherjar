@@ -3,6 +3,7 @@
 mod engine;
 mod rules;
 mod sys;
+mod update;
 
 use engine::{ClassRow, Config, Ev, Flags, Mode, RestoreOutcome, State, Summary};
 use serde::Serialize;
@@ -129,6 +130,51 @@ async fn service_plan(bench: bool) -> Vec<String> {
 #[tauri::command]
 fn state_info() -> State {
     engine::load_state()
+}
+
+// ---------------------------------------------------------------------------
+// Aggiornamenti
+// ---------------------------------------------------------------------------
+#[tauri::command]
+async fn check_update() -> update::UpdateInfo {
+    tauri::async_runtime::spawn_blocking(update::check).await.unwrap_or_default()
+}
+
+#[tauri::command]
+async fn apply_update() -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let info = update::check();
+        if info.error != "" && !info.has_update {
+            return Err(format!("controllo aggiornamenti: {}", info.error));
+        }
+        update::apply(&info)
+    })
+    .await
+    .unwrap_or_else(|e| Err(format!("thread: {}", e)))
+}
+
+#[tauri::command]
+fn exit_now() -> bool {
+    std::thread::spawn(|| {
+        std::thread::sleep(std::time::Duration::from_millis(300));
+        std::process::exit(0);
+    });
+    true
+}
+
+#[tauri::command]
+fn open_url(url: String) -> bool {
+    if !url.starts_with("https://github.com/kiwivda/einherjar") {
+        return false;
+    }
+    let mut c = std::process::Command::new("cmd");
+    c.args(["/C", "start", "", &url]);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        c.creation_flags(0x0800_0000);
+    }
+    c.spawn().is_ok()
 }
 
 // ---------------------------------------------------------------------------
@@ -313,6 +359,27 @@ fn main() {
             con_print(&out);
             std::process::exit(0);
         }
+        "check-update" => {
+            let info = update::check();
+            con_print(&(serde_json::to_string_pretty(&info).unwrap_or_default() + "\n"));
+            std::process::exit(if info.has_update { 0 } else { 0 });
+        }
+        "upd-download" => {
+            let info = update::check();
+            match update::download(&info) {
+                Ok(p) => con_print(&format!("scaricato: {}\n", p.to_string_lossy())),
+                Err(e) => con_print(&format!("errore: {}\n", e)),
+            }
+            std::process::exit(0);
+        }
+        "upd-apply" => {
+            let info = update::check();
+            match update::apply(&info) {
+                Ok(p) => con_print(&format!("aggiornamento pronto: {}\n", p)),
+                Err(e) => con_print(&format!("errore: {}\n", e)),
+            }
+            std::process::exit(0);
+        }
         _ => {}
     }
 
@@ -329,7 +396,11 @@ fn main() {
             restore_now,
             relaunch_admin,
             service_plan,
-            state_info
+            state_info,
+            check_update,
+            apply_update,
+            exit_now,
+            open_url
         ])
         .run(tauri::generate_context!())
         .expect("errore avvio Einherjar");
