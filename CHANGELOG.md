@@ -1,5 +1,11 @@
 # Changelog
 
+## Note per chi aggiorna
+
+- **Da versioni ≤ 0.10.1**: l'updater di quelle versioni non verifica la firma: scarica una volta a mano `einherjar.exe`
+  (e `einherjar.exe.minisig`) dalla release 1.0.x su GitHub Releases e sostituisci l'exe. L'aggiornamento automatico
+  firmato (minisign) vale dalla 0.11.0 in poi.
+
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
 ## [1.0.2] — 2027-01-01

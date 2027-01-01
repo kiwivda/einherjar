@@ -74,9 +74,20 @@ accessibilità (≥12 px, Esc, focus, ARIA), polling solo a finestra visibile, s
 Profili (Gaming/Bench/Streaming/Inferenza/Lavoro), avvio automatico per gioco + ripristino all'uscita,
 Streaming Guard, report RAM/VRAM prima-dopo, confronto benchmark before/after.
 
-## Decisioni da prendere
-1. **Firma release**: minisign (gratis, chiave locale) o Authenticode (certificato a pagamento, SmartScreen). Proposta: minisign ora, Authenticode valutato dopo.
-2. **`extra_keep` in Bench**: proporre che «Tieni aperto» vinca sempre (oggi Bench lo scavalca).
-3. **Helper elevato separato**: rimandare (architettura troppo diversa per un tool personale).
-4. **Docker/WSL**: aggiungere due caselle in Azioni rapide (default acceso come oggi, spento per chi lavora).
-5. **`msedgewebview2`**: togliere dalla lista kill (lo usano Teams, Telegram, widget…).
+## Decisioni — chiuse (nessuna in sospeso)
+
+Tutte risolte durante l'hardening 0.10.1 → 1.0.2; nessuna voce aperta.
+
+| # | Decisione | Esito | Dove |
+|---|---|---|---|
+| 1 | Firma delle release: minisign o Authenticode | **minisign** (gratis, chiave locale). L'updater verifica Ed25519 con la chiave pubblica incorporata (`MINISIGN_PUBKEY`), rifiuta senza `.minisig` valido, ricontrolla su disco prima di applicare; CLI `verify <file>`. **Authenticode non adottato** (certificato a pagamento): resta l'avviso SmartScreen al primo download da browser — rimandato, non previsto. | 0.11.0 |
+| 2 | `extra_keep` in Bench | **«Tieni aperto» vince sempre**, anche in Bench; test `extra_keep_vince_su_bench`. | 0.11.0 |
+| 3 | Helper elevato separato (named pipe) | **Non fatto, per scelta**: architettura diversa, sproporzionata per un tool personale. L'app chiede l'elevazione con «Riavvia come amministratore» (un prompt UAC per avvio). | rimandato |
+| 4 | Docker/WSL | **Due caselle in Azioni rapide** (`kill_docker`, `kill_wsl`, default accesi), i18n IT/EN e tooltip. | 0.10.1 |
+| 5 | `msedgewebview2` nella lista kill | **Rimosso da `KILL_APPS`** (lo usano Teams, Telegram, widget); test `msedgewebview2_non_piu_in_kill`; resta in `NO_RESTART` → classe «Gestito». | 0.10.1 |
+
+Scelte di perimetro per la 1.0.0 (decise dall'utente):
+- **Niente profili oltre Gaming/Bench** (niente Streaming/Inferenza/Lavoro) e **niente avvio automatico per gioco** con ripristino all'uscita.
+- In sostituzione, dentro il perimetro 1.0: **Streaming Guard**, report **RAM/VRAM** prima → dopo, **confronto fra corse Bench** con cronologia.
+- Finestra principale: `width`/`height` in `tauri.conf.json` applicati da Tauri 2 in pixel **fisici** → **1299×1119** (= 1039×895 logici a DPI 125%, la misura della finestra dell'utente) dalla 1.0.2.
+- Rimasti fuori, senza scadenza: Authenticode e helper elevato separato (voci 1 e 3 qui sopra).

@@ -102,6 +102,10 @@ Le tre tavole:
 - **Aggiornamenti** — controllo all'avvio: pallino dorato sul numero di versione, popup con
   versione attuale / ultima release / note e pulsante «Aggiorna e riavvia» (scarica l'exe,
   sostituisce a processo chiuso, riavvia). Le impostazioni in `%APPDATA%\Einherjar` restano.
+  Le release hanno `einherjar.exe.minisig` e l'aggiornamento in-app lo verifica (minisign) prima di
+  installare. **Chi aggiorna da una versione ≤ 0.10.1** (il cui updater non controlla la firma) deve
+  scaricare **una volta a mano** la release 1.0.x da [Releases](https://github.com/kiwivda/einherjar/releases/latest)
+  e sostituire l'exe: l'aggiornamento automatico firmato vale dalla 0.11.0 in poi.
 - **Servizi di Windows** — linguetta *Servizi* di Advanced: tabella (Servizio · Stato · PID · RAM (MB) · Descrizione · Regola, stesso ordine dei Programmi)
   dei servizi che Kill 'em All fermerebbe; `Tieni attivo` li esclude (`extra_keep_svc` nel config).
   Advanced ha due linguette: **Programmi** e **Servizi**. Il preset (`preset.rs`) aggiunge programmi

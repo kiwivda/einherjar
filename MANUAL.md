@@ -77,7 +77,7 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
   `%ProgramFiles%\Docker\Docker\Docker Desktop.exe`. Il ripristino delle app con privilegi elevati usa il token di
   explorer.exe (`CreateProcessWithTokenW`), non piu' un `.cmd` in `%TEMP%`.
 - **Link aperti**: `open_url` accetta solo `https://github.com/kiwivda/einherjar…` e usa `ShellExecuteW`.
-- **Aggiornamenti**: si riscarica sempre l'exe (nessuna cache riusata), URL solo github.com; firma minisign in arrivo (0.11).
+- **Aggiornamenti**: si riscarica sempre l'exe (nessuna cache riusata), URL solo github.com; la verifica della firma minisign arriva con la 0.11.0 (vedi sotto).
 - **Azioni rapide nuove**: «Chiudi Docker Desktop» e «Spegni WSL» (default accesi).
 
 
@@ -87,6 +87,9 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
   la chiave pubblica incorporata prima di installare; senza firma valida l'aggiornamento si rifiuta. Per controllare a
   mano: `einherjar.exe verify einherjar.exe` (oppure `minisign -Vm einherjar.exe -P RWQmB1as6GGd9V7OyyFN0qR1P9GSKMLMel6mNSkiM25nF0Ux9jmE/2Jp`).
 - **Aggiornamento con rollback**: se il nuovo exe non parte, lo script rimette il file precedente (`.old`) e riavvia.
+- **Da versioni ≤ 0.10.1**: l'updater di quelle versioni non verifica la firma. Per passare alle release firmate
+  scarica **una volta a mano** `einherjar.exe` (e `einherjar.exe.minisig`) dal Releases e sostituisci l'exe: dalla
+  0.11.0 in poi l'aggiornamento in-app è firmato e verificato.
 - **Stato atomico**: `state.json` viene scritto dopo ogni azione con copia `.bak`; se un ripristino non riesce del tutto
   lo stato resta attivo con le sole voci mancanti (ripristino parziale) e si può riprovare.
 - **Un'operazione alla volta**: un lock in `%LOCALAPPDATA%\Einherjar\run.lock` impedisce run/ripristini contemporanei
