@@ -56,7 +56,7 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
 In cima alla scheda Advanced ci sono due linguette:
 
 - **Programmi** — il pannello Azioni rapide (5 caselle Mjolnir), ricerca, contatori di classe e la tabella dei processi con la colonna Regola (`Chiudi` · `Tieni aperto` · `Bench` · `↺`).
-- **Servizi** — la tabella dei servizi di Windows che Kill 'em All fermerebbe: colonne **Servizio** · **Descrizione** · **Stato** (in esecuzione / fermo) · **RAM (MB)** (memoria del processo che ospita il servizio, dal PID dato dal SCM; «—» se fermo) · **Regola**.
+- **Servizi** — la tabella dei servizi di Windows che Kill 'em All fermerebbe, con le stesse colonne nell'ordine dei Programmi: **Servizio** · **Stato** (in esecuzione / fermo) · **PID** (processo che ospita il servizio, «—» se fermo) · **RAM (MB)** (memoria di quel processo) · **Descrizione** · **Regola**.
 
 Filtro (`Tutti / in esecuzione / Da fermare / tenuti attivi / fermo / Solo Bench`) e ordinamento cliccando le intestazioni Servizio · Descrizione · Stato · Regola. Nella tabella Programmi il filtro è per classe e si ordina cliccando Nome · Classe · Proc · **RAM (MB)** (memoria totale dei processi con quel nome) · Percorso.
 

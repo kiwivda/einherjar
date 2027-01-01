@@ -2,6 +2,13 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.9.1] — 2027-01-01
+
+- **Colonne allineate fra Programmi e Servizi**: la tabella Servizi ora segue lo stesso ordine
+  della tabella Programmi — Servizio · Stato · **PID** · RAM (MB) · Descrizione · Regola (Prima: Servizio ·
+  Descrizione · Stato · RAM (MB) · Regola). Il PID è il processo che ospita il servizio («—» se fermo),
+  ordinabile come le altre colonne.
+
 ## [0.9.0] — 2027-01-01
 
 - **Colonna RAM (MB) anche nella linguetta Servizi**: `SvcInfo` ora legge il PID del servizio da

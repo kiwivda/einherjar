@@ -81,7 +81,7 @@ Le tre tavole:
 - **Aggiornamenti** — controllo all'avvio: pallino dorato sul numero di versione, popup con
   versione attuale / ultima release / note e pulsante «Aggiorna e riavvia» (scarica l'exe,
   sostituisce a processo chiuso, riavvia). Le impostazioni in `%APPDATA%\Einherjar` restano.
-- **Servizi di Windows** — linguetta *Servizi* di Advanced: tabella (Servizio · Descrizione · Stato · Regola)
+- **Servizi di Windows** — linguetta *Servizi* di Advanced: tabella (Servizio · Stato · PID · RAM (MB) · Descrizione · Regola, stesso ordine dei Programmi)
   dei servizi che Kill 'em All fermerebbe; `Tieni attivo` li esclude (`extra_keep_svc` nel config).
   Advanced ha due linguette: **Programmi** e **Servizi**. Il preset (`preset.rs`) aggiunge programmi
   sicuri (Teams, Skype, Slack, Zoom, Cortana, Dropbox, Solitaire…) e servizi (SysMain, Fax, WpnService…)

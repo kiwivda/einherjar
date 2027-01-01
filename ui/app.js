@@ -37,7 +37,7 @@ const I18N = {
     svcLabel: "servizi da fermare:", svcLabelBench: "servizi (bench):",
     subProg: "Programmi", subSvc: "Servizi",
     tipSubProg: "Tabella dei processi e regole", tipSubSvc: "Tabella dei servizi di Windows",
-    colSvcName: "Servizio", colSvcDisplay: "Descrizione", colSvcState: "Stato",
+    colSvcName: "Servizio", colSvcDisplay: "Descrizione", colSvcState: "Stato", colSvcPid: "PID", tipColSvcPid: "Processo che ospita il servizio (— se fermo)",
     actStopSvc: "Ferma", actKeepSvc: "Tieni attivo",
     actStopSvcTip: "Verrà fermato da Kill 'em All", actKeepSvcTip: "Tenuto attivo: non viene fermato",
     svcRunning: "in esecuzione", svcStopped: "fermo",
@@ -130,7 +130,7 @@ const I18N = {
     svcLabel: "services to stop:", svcLabelBench: "services (bench):",
     subProg: "Programs", subSvc: "Services",
     tipSubProg: "Process table and rules", tipSubSvc: "Windows services table",
-    colSvcName: "Service", colSvcDisplay: "Description", colSvcState: "State",
+    colSvcName: "Service", colSvcDisplay: "Description", colSvcState: "State", colSvcPid: "PID", tipColSvcPid: "Process hosting the service (— when stopped)",
     actStopSvc: "Stop", actKeepSvc: "Keep running",
     actStopSvcTip: "Will be stopped by Kill 'em All", actKeepSvcTip: "Kept running: not stopped",
     svcRunning: "running", svcStopped: "stopped",
@@ -469,7 +469,7 @@ function bindSort(tableSel, st, rerender) {
   document.querySelectorAll(tableSel + " th[data-sort]").forEach(th => {
     th.addEventListener("click", () => {
       const k = th.dataset.sort;
-      if (st.key === k) { st.dir = -st.dir; } else { st.key = k; st.dir = (k === "mb" || k === "count" || k === "running" || k === "kept" || k === "class") ? -1 : 1; }
+      if (st.key === k) { st.dir = -st.dir; } else { st.key = k; st.dir = (k === "mb" || k === "pid" || k === "count" || k === "running" || k === "kept" || k === "class") ? -1 : 1; }
       rerender();
     });
   });
@@ -486,6 +486,7 @@ const SVC_GET = {
   name: r => r.name.toLowerCase(),
   display: r => (r.display || "").toLowerCase(),
   running: r => (r.running ? 1 : 0),
+  pid: r => r.pid || 0,
   mb: r => r.mb || 0,
   kept: r => (r.kept ? 0 : 1),
 };
@@ -589,9 +590,10 @@ function renderSvcTable() {
   paintSort("#svcTable", svcSort);
   tb.innerHTML = list.map(r => `<tr>
       <td>${escHtml(r.name)}${r.bench ? ` <span class="badge-cls cls-svcbench" title="${tr("clsSvcBenchTip")}">${tr("svcBenchTag")}</span>` : ""}</td>
-      <td class="path" title="${escHtml(r.display)}">${escHtml(r.display)}</td>
       <td>${r.running ? `<span class="svc-state-run">${tr("svcRunning")}</span>` : `<span class="svc-state-off">${tr("svcStopped")}</span>`}</td>
+      <td class="num" title="${tr("tipColSvcPid")}">${r.running && r.pid ? r.pid : "—"}</td>
       <td class="num">${r.running ? `<span title="${r.shared ? tr("tipSvcShared") : tr("tipColMbSvc")}">${Math.round(r.mb || 0)}</span>` : "—"}</td>
+      <td class="path" title="${escHtml(r.display)}">${escHtml(r.display)}</td>
       <td class="rulecell"><div class="rulebtns">
         <button class="btn small rulebtn ${r.kept ? "" : "on"}" data-svc-act="stop" data-svc="${escHtml(r.name)}" title="${tr("actStopSvcTip")}">${tr("actStopSvc")}</button>
         <button class="btn small rulebtn ${r.kept ? "on" : ""}" data-svc-act="keep" data-svc="${escHtml(r.name)}" title="${tr("actKeepSvcTip")}">${tr("actKeepSvc")}</button>
@@ -711,8 +713,8 @@ const HELP = {
       <p><b>Colonna Regola</b>: in ogni riga trovi <code>Chiudi</code> (nome in <code>extra_kill</code>), <code>Tieni aperto</code> (in <code>extra_keep</code>), <code>Bench</code> (in <code>extra_bench</code>: si chiude <b>solo</b> con Bench 'em All) e il cerchio <b>↺</b> che toglie ogni regola e torna al default. La regola attiva è evidenziata in oro (Bench in azzurro), il cerchio si accende quando c'è una regola da togliere.</p>
       <p><b>Scansione dei processi</b>: non c'è un pulsante "rescan" separato perché l'inventario si rifà da solo — all'avvio dell'app e <b>ogni volta che apri Advanced</b> (più il pulsante <b>Aggiorna</b>) Einherjar rilegge i processi in esecuzione e li classifica. Se trova processi che non conosce (classe <b>Nuovo</b>) compare un <b>pallino</b> sul tab Advanced e il messaggio in basso «N nuovi programmi sconosciuti — vedi Advanced»; l'onboarding («Ripercorri onboarding») te li ripropone da scegliere.</p>
       <p><b>Caselle Mjolnir</b> (pannello Azioni rapide): il martello è <b>alto</b> quando l'azione è spenta, <b>abbassato</b> (con bagliore) quando è attiva. Passa il mouse su pulsanti, chip, classi e caselle per un suggerimento in una riga.</p>
-      <p><b>Filtri e ordinamento</b>: in <b>Programmi</b> il menu a tendina filtra per classe (Chiudi / Tieni aperto / Condizionale / Chiudi per Bench / Gestito / Nuovo) e si ordina cliccando le intestazioni Nome · Classe · Proc · RAM (MB) · Percorso (un secondo clic inverte; la freccia dorata indica la colonna attiva). La colonna <b>RAM (MB)</b> è la memoria totale usata dai processi con quel nome. In <b>Servizi</b> il filtro sceglie Tutti / in esecuzione / Da fermare / tenuti attivi / fermo / Solo Bench e le intestazioni Servizio · Descrizione · Stato · RAM (MB) · Regola ordinano allo stesso modo.</p>
-      <p><b>Due linguette — Programmi · Servizi</b>: <b>Programmi</b> è la tabella dei processi (con Azioni rapide e regole); <b>Servizi</b> è la tabella dei servizi di Windows che Kill 'em All fermerebbe, con colonne Servizio · Descrizione · Stato · RAM (MB) · Regola (la RAM è quella del processo che ospita il servizio, «—» se fermo). Nella colonna Regola: <code>Ferma</code> = verrà fermato (default), <code>Tieni attivo</code> = escluso (salvato in <code>extra_keep_svc</code>), cerchio <b>↺</b> = torna al default. Il contatore in alto («servizi da fermare: N · K tenuti attivi») conta solo quelli accesi e non tenuti. Nessuna azione preliminare: liste integrate + preset (programmi tipo Teams, Skype, Cortana, OneDrive; servizi tipo SysMain, Fax, WpnService…) marcano già tutto.</p>
+      <p><b>Filtri e ordinamento</b>: in <b>Programmi</b> il menu a tendina filtra per classe (Chiudi / Tieni aperto / Condizionale / Chiudi per Bench / Gestito / Nuovo) e si ordina cliccando le intestazioni Nome · Classe · Proc · RAM (MB) · Percorso (un secondo clic inverte; la freccia dorata indica la colonna attiva). La colonna <b>RAM (MB)</b> è la memoria totale usata dai processi con quel nome. In <b>Servizi</b> il filtro sceglie Tutti / in esecuzione / Da fermare / tenuti attivi / fermo / Solo Bench e le intestazioni Servizio · Stato · PID · RAM (MB) · Descrizione · Regola ordinano allo stesso modo.</p>
+      <p><b>Due linguette — Programmi · Servizi</b>: <b>Programmi</b> è la tabella dei processi (con Azioni rapide e regole); <b>Servizi</b> è la tabella dei servizi di Windows che Kill 'em All fermerebbe, con le stesse colonne nell'ordine dei Programmi: Servizio · Stato · PID · RAM (MB) · Descrizione · Regola (RAM e PID sono del processo che ospita il servizio, «—» se fermo). Nella colonna Regola: <code>Ferma</code> = verrà fermato (default), <code>Tieni attivo</code> = escluso (salvato in <code>extra_keep_svc</code>), cerchio <b>↺</b> = torna al default. Il contatore in alto («servizi da fermare: N · K tenuti attivi») conta solo quelli accesi e non tenuti. Nessuna azione preliminare: liste integrate + preset (programmi tipo Teams, Skype, Cortana, OneDrive; servizi tipo SysMain, Fax, WpnService…) marcano già tutto.</p>
       <p><b>Ripercorri onboarding</b> riapre la scelta dei programmi in evidenza.</p>` },
     { t: "CLI (lo stesso exe, scriptabile)", h: `<pre>einherjar.exe gaming  [--dry-run] [--json] [--keep-hermes] [--keep-edge]
                       [--kill-steam] [--keep-streaming] [--no-keep-overlay]
@@ -803,8 +805,8 @@ einherjar.exe --version</pre>
       <p><b>Rule column</b>: each row has <code>Close</code> (name into <code>extra_kill</code>), <code>Keep open</code> (into <code>extra_keep</code>), <code>Bench</code> (into <code>extra_bench</code>: closed by Bench 'em All <b>only</b>) and the <b>↺</b> circle that removes any rule and goes back to default. The active rule is highlighted in gold (Bench in light blue); the circle lights up when there is a rule to remove.</p>
       <p><b>Process scan</b>: there is no separate "rescan" button because the inventory refreshes itself — on app start and <b>every time you open Advanced</b> (plus the <b>Refresh</b> button) Einherjar re-reads the running processes and classifies them. Unknown processes (<b>New</b> class) put a <b>dot</b> on the Advanced tab and the message «N unknown new programs — see Advanced» at the bottom; «Re-run onboarding» offers them again.</p>
       <p><b>Mjolnir checkboxes</b> (Quick actions panel): the hammer is <b>up</b> when the action is off, <b>slammed down</b> (with a glow) when it is on. Hover buttons, chips, classes and checkboxes for a one-line hint.</p>
-      <p><b>Filters and sorting</b>: in <b>Programs</b> the drop-down filters by class (Close / Keep open / Conditional / Close for Bench / Managed / New) and clicking Name · Class · Proc · RAM (MB) · Path sorts the table (second click reverses; the gold arrow marks the active column). The <b>RAM (MB)</b> column is the total memory used by processes with that name. In <b>Services</b> the filter picks All / running / To stop / kept running / stopped / Bench only, and the Service · Description · State · RAM (MB) · Rule headers sort the same way.</p>
-      <p><b>Two tabs — Programs · Services</b>: <b>Programs</b> is the process table (with Quick actions and rules); <b>Services</b> is the table of Windows services Kill 'em All would stop, with columns Service · Description · State · RAM (MB) · Rule (RAM is the process hosting the service, «—» when stopped). Rule column: <code>Stop</code> = will be stopped (default), <code>Keep running</code> = excluded (saved in <code>extra_keep_svc</code>), <b>↺</b> circle = back to default. The counter on top («services to stop: N · K kept running») counts running, non-kept ones. No preliminary work: built-in lists + preset (programs like Teams, Skype, Cortana, OneDrive; services like SysMain, Fax, WpnService…) already mark everything.</p>
+      <p><b>Filters and sorting</b>: in <b>Programs</b> the drop-down filters by class (Close / Keep open / Conditional / Close for Bench / Managed / New) and clicking Name · Class · Proc · RAM (MB) · Path sorts the table (second click reverses; the gold arrow marks the active column). The <b>RAM (MB)</b> column is the total memory used by processes with that name. In <b>Services</b> the filter picks All / running / To stop / kept running / stopped / Bench only, and the Service · State · PID · RAM (MB) · Description · Rule headers sort the same way.</p>
+      <p><b>Two tabs — Programs · Services</b>: <b>Programs</b> is the process table (with Quick actions and rules); <b>Services</b> is the table of Windows services Kill 'em All would stop, with the same columns in the Programs order: Service · State · PID · RAM (MB) · Description · Rule (RAM and PID belong to the process hosting the service, «—» when stopped). Rule column: <code>Stop</code> = will be stopped (default), <code>Keep running</code> = excluded (saved in <code>extra_keep_svc</code>), <b>↺</b> circle = back to default. The counter on top («services to stop: N · K kept running») counts running, non-kept ones. No preliminary work: built-in lists + preset (programs like Teams, Skype, Cortana, OneDrive; services like SysMain, Fax, WpnService…) already mark everything.</p>
       <p><b>Re-run onboarding</b> reopens the highlighted-programs chooser.</p>` },
     { t: "CLI (same exe)", h: `<pre>einherjar.exe gaming  [--dry-run] [--json] [--keep-hermes] [--keep-edge]
                       [--kill-steam] [--keep-streaming] [--no-keep-overlay]
