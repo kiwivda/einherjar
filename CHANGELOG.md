@@ -2,10 +2,16 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [1.0.2] — 2027-01-01
+
+- Finestra principale: dimensione di apertura predefinita **1299×1119** — Tauri 2 applica `width`/`height` di
+  `tauri.conf.json` in pixel **fisici** (verificato: con 1039×895 la finestra usciva a 831×716 logici a DPI 125%).
+  1299×1119 px fisici = client 1039×895 logici a DPI 125% = la misura della finestra dell'utente. Prima 1000×720.
+
 ## [1.0.1] — 2027-01-01
 
-- Finestra principale: dimensione di apertura predefinita portata a **1039×895** (logica) — la misura a cui era
-  aperta la finestra sul PC dell'utente (client 1299×1119 px fisici a DPI 125%); prima 1000×720.
+- (superata dalla 1.0.2) Tentativo: width/height passati a 1039×895, ma Tauri li interpreta come pixel fisici →
+  finestra troppo piccola a DPI 125%.
 
 ## [1.0.0] — 2027-01-01
 
