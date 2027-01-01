@@ -88,7 +88,8 @@ Le tre tavole:
   alle liste del motore: nessuno deve flaggare nulla al primo avvio.
 - **Advanced** — pannello **Azioni rapide** (5 caselle Mjolnir: martello alto = spento, abbassato = attivo),
   tabella dei processi (Chiudi · Tieni aperto · Gestito · Chiudi per Bench · Nuovo; le condizionali mostrano
-  lo stato dato dai chip), colonna **Regola** con Chiudi · Tieni aperto · Bench · ↺ reset, ricerca, servizi,
+  lo stato dato dai chip), filtro per classe, ordinamento cliccando le intestazioni (Nome · Classe · Proc ·
+  RAM (MB) · Percorso), colonna **Regola** con Chiudi · Tieni aperto · Bench · ↺ reset, ricerca, servizi,
   «Ripercorri onboarding». I processi sconosciuti mettono un pallino sul tab Advanced + avviso nel footer
   (la scansione si rifà all'avvio e a ogni apertura di Advanced).
 - **Storia** — il mito degli einherjar raccontato in tre tavole illustrate (IT/EN).

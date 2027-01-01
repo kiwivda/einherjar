@@ -2,6 +2,18 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.8.0] — 2027-01-01
+
+- **Filtri e ordinamento** in entrambe le linguette di Advanced.
+  Programmi: menu «Tutte le classi» (Chiudi, Tieni aperto, Condizionale, Chiudi per Bench, Gestito, Nuovo);
+  Servizi: menu «Tutti i servizi» (in esecuzione, Da fermare, tenuti attivi, fermo, Solo Bench).
+  Intestazioni cliccabili per ordinare (secondo clic inverte, freccia dorata sulla colonna attiva).
+- **Colonna «MB» rinominata «RAM (MB)»** con suggerimento «Memoria RAM totale usata da questo programma»:
+  è la somma della memoria di tutti i processi con quel nome.
+- **Layout con più respiro** in Advanced: 14–16 px fra i blocchi (Azioni rapide, barra strumenti, tabella),
+  padding di pannelli, celle e intestazioni aumentato.
+- Help in-app, `MANUAL.md`, `README` e screenshot aggiornati.
+
 ## [0.7.0] — 2027-01-01
 
 - **Advanced a due linguette: Programmi · Servizi**. La tabella dei servizi di Windows sostituisce il

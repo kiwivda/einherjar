@@ -53,15 +53,15 @@ h1{margin:0;font-size:22px;letter-spacing:5px;color:var(--gold)}
 .result .cell .k{font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted)}
 .result .cell .v{font-size:17px;font-weight:600}
 .result .wide{grid-column:1/-1;font-size:11px;color:var(--muted);word-break:break-all;user-select:text}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
-.panel-title{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:6px}
-.flags{display:flex;gap:14px;flex-wrap:wrap}
-.toolbar{margin-top:2px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+.panel-title{font-size:11px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:10px}
+.flags{display:flex;gap:14px 22px;flex-wrap:wrap}
+.toolbar{margin-top:0;gap:10px}
 .search{flex:1;min-width:180px;background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px 10px;font-size:13px}
 .table-wrap{flex:1;overflow:auto;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
 .tbl{width:100%;border-collapse:collapse;font-size:12px}
-.tbl th{position:sticky;top:0;background:#1a1516;text-align:left;padding:8px 10px;font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);border-bottom:1px solid var(--line)}
-.tbl td{padding:6px 10px;border-bottom:1px solid #1d1718;vertical-align:middle}
+.tbl th{position:sticky;top:0;background:#1a1516;text-align:left;padding:10px 12px;font-size:10px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);border-bottom:1px solid var(--line)}
+.tbl td{padding:8px 12px;border-bottom:1px solid #1d1718;vertical-align:middle}
 .tbl td.num{text-align:right}
 .tbl td.path{color:var(--muted);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .badge-cls{font-size:10px;border-radius:999px;padding:2px 8px;border:1px solid var(--line);letter-spacing:.5px}
@@ -80,7 +80,7 @@ h1{margin:0;font-size:22px;letter-spacing:5px;color:var(--gold)}
 .paths{opacity:.7;user-select:text}
 .muted{color:var(--muted)}
 #viewEasy{display:flex;flex-direction:column;gap:10px;flex:1;min-height:0}
-#viewAdv{display:flex;flex-direction:column;gap:8px;flex:1;min-height:0}
+#viewAdv{display:flex;flex-direction:column;gap:14px;flex:1;min-height:0}
 
 /* ---- scrollbar scure con accenti dorati runici ---- */
 *{scrollbar-width:thin;scrollbar-color:#3a2a12 #0f0c0c}
@@ -221,8 +221,17 @@ input:checked + .mj::before{content:"";position:absolute;left:50%;bottom:1px;wid
 .btn.small.benchbtn.on{border-color:#7fb6ff;color:#9fc6ff;background:#101a26;box-shadow:0 0 8px rgba(127,182,255,.25)}
 
 /* ---------- SUB-TAB ADVANCED (Programmi / Servizi) ---------- */
-.subtabs{display:flex;align-items:center;gap:6px;margin-bottom:2px}
+.subtabs{display:flex;align-items:center;gap:8px;margin-bottom:0}
 .subtab-info{margin-left:auto;font-size:12px}
 .svc-state-run{color:var(--ok);font-size:11px}
 .svc-state-off{color:var(--muted);font-size:11px}
 .badge-cls.cls-svcbench{color:#7fb6ff;border-color:#28405e}
+
+/* ---------- RESPIRO ADVANCED + FILTRI/ORDINE ---------- */
+#advProg,#advSvc{display:flex;flex-direction:column;gap:16px;flex:1;min-height:0}
+.filter-sel{background:var(--panel);border:1px solid var(--line);border-radius:8px;color:var(--text);padding:6px 8px;font-size:12px;max-width:190px}
+.filter-sel:hover{border-color:var(--gold)}
+.tbl th.sortable{cursor:pointer;user-select:none}
+.tbl th.sortable:hover{color:var(--text)}
+.tbl th.sortable.sorted-asc::after{content:" \25B2";font-size:8px;color:var(--gold)}
+.tbl th.sortable.sorted-desc::after{content:" \25BC";font-size:8px;color:var(--gold)}

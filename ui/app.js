@@ -31,7 +31,7 @@ const I18N = {
     fOverlay: "Tieni aperto NVIDIA Overlay", fHermes: "Tieni aperto Hermes", fEdge: "Tieni aperto Edge",
     fSteam: "Chiudi Steam", fStream: "Tieni aperto Apollo/Sunshine",
     searchPh: "Cerca processo...", refresh: "Aggiorna",
-    colName: "Nome", colClass: "Classe", colProc: "Proc", colMb: "MB", colPath: "Percorso", colAction: "Regola",
+    colName: "Nome", colClass: "Classe", colProc: "Proc", colMb: "RAM (MB)", tipColMb: "Memoria RAM totale usata da questo programma", fltAll: "Tutte le classi", tipProgFilter: "Filtra i processi per classe", tipSortName: "Ordina per nome", tipSortClass: "Ordina per classe", tipSortCount: "Ordina per numero di processi", tipSortPath: "Ordina per percorso", tipSortDisplay: "Ordina per descrizione", tipSortState: "Ordina per stato", tipSortRule: "Ordina per regola", fltSvcAll: "Tutti i servizi", tipSvcFilter: "Filtra i servizi per stato o regola", svcFltToStop: "Da fermare", svcFltBench: "Solo Bench", colPath: "Percorso", colAction: "Regola",
     actKill: "Chiudi", actKeep: "Tieni aperto", actBench: "Bench", actReset: "reset",
     clsKill: "Chiudi", clsCond: "Condizionale", clsKeep: "Tieni aperto", clsBench: "Chiudi per Bench", clsManaged: "Gestito", clsNew: "Nuovo",
     svcLabel: "servizi da fermare:", svcLabelBench: "servizi (bench):",
@@ -124,7 +124,7 @@ const I18N = {
     fOverlay: "Keep NVIDIA Overlay open", fHermes: "Keep Hermes open", fEdge: "Keep Edge open",
     fSteam: "Close Steam", fStream: "Keep Apollo/Sunshine open",
     searchPh: "Search process...", refresh: "Refresh",
-    colName: "Name", colClass: "Class", colProc: "Proc", colMb: "MB", colPath: "Path", colAction: "Rule",
+    colName: "Name", colClass: "Class", colProc: "Proc", colMb: "RAM (MB)", tipColMb: "Total RAM used by this program", fltAll: "All classes", tipProgFilter: "Filter processes by class", tipSortName: "Sort by name", tipSortClass: "Sort by class", tipSortCount: "Sort by process count", tipSortPath: "Sort by path", tipSortDisplay: "Sort by description", tipSortState: "Sort by state", tipSortRule: "Sort by rule", fltSvcAll: "All services", tipSvcFilter: "Filter services by state or rule", svcFltToStop: "To stop", svcFltBench: "Bench only", colPath: "Path", colAction: "Rule",
     actKill: "Close", actKeep: "Keep open", actBench: "Bench", actReset: "reset",
     clsKill: "Close", clsCond: "Conditional", clsKeep: "Keep open", clsBench: "Close for Bench", clsManaged: "Managed", clsNew: "New",
     svcLabel: "services to stop:", svcLabelBench: "services (bench):",
@@ -444,10 +444,59 @@ function rowActions(name) {
   return { inKill, inKeep, inBench };
 }
 
+const CLASS_RANK = { new: 0, kill: 1, cond: 2, bench: 3, keep: 4, managed: 5 };
+let progSort = { key: "", dir: 1 };
+let svcSort = { key: "name", dir: 1 };
+
+function sortList(list, st, getters) {
+  if (!st.key || !getters[st.key]) return list;
+  const g = getters[st.key];
+  return list.slice().sort((a, b) => {
+    const x = g(a), y = g(b);
+    if (typeof x === "string" || typeof y === "string") return String(x).localeCompare(String(y), "it") * st.dir;
+    return ((x || 0) - (y || 0)) * st.dir;
+  });
+}
+
+function paintSort(tableSel, st) {
+  document.querySelectorAll(tableSel + " th[data-sort]").forEach(th => {
+    th.classList.remove("sorted-asc", "sorted-desc");
+    if (th.dataset.sort === st.key) th.classList.add(st.dir > 0 ? "sorted-asc" : "sorted-desc");
+  });
+}
+
+function bindSort(tableSel, st, rerender) {
+  document.querySelectorAll(tableSel + " th[data-sort]").forEach(th => {
+    th.addEventListener("click", () => {
+      const k = th.dataset.sort;
+      if (st.key === k) { st.dir = -st.dir; } else { st.key = k; st.dir = (k === "mb" || k === "count" || k === "running" || k === "kept" || k === "class") ? -1 : 1; }
+      rerender();
+    });
+  });
+}
+
+const PROG_GET = {
+  name: r => r.name.toLowerCase(),
+  class: r => CLASS_RANK[r.class] ?? 9,
+  count: r => r.count,
+  mb: r => r.mb,
+  path: r => (r.path || "").toLowerCase(),
+};
+const SVC_GET = {
+  name: r => r.name.toLowerCase(),
+  display: r => (r.display || "").toLowerCase(),
+  running: r => (r.running ? 1 : 0),
+  kept: r => (r.kept ? 0 : 1),
+};
+
 function renderRows() {
   const q = ($("search").value || "").toLowerCase();
+  const clsF = ($("progClass") && $("progClass").value) || "all";
   const tb = $("tbody");
-  const list = rows.filter(r => !q || r.name.includes(q) || (r.path || "").toLowerCase().includes(q));
+  let list = rows.filter(r => (!q || r.name.includes(q) || (r.path || "").toLowerCase().includes(q))
+    && (clsF === "all" || r.class === clsF));
+  list = sortList(list, progSort, PROG_GET);
+  paintSort("#progTable", progSort);
   tb.innerHTML = list.map(r => {
     const { inKill, inKeep, inBench } = rowActions(r.name);
     const hasRule = inKill || inKeep || inBench;
@@ -527,7 +576,16 @@ function renderSvcTable() {
   if (kc) kc.textContent = kept ? `${kept} ${tr("svcKeptLabel")}` : "";
   const tb = $("svcTbody");
   if (!tb) return;
-  const list = svcRows.filter(r => !q || r.name.toLowerCase().includes(q) || (r.display || "").toLowerCase().includes(q));
+  const flt = ($("svcFilter") && $("svcFilter").value) || "all";
+  let list = svcRows.filter(r => (!q || r.name.toLowerCase().includes(q) || (r.display || "").toLowerCase().includes(q))
+    && (flt === "all"
+      || (flt === "running" && r.running)
+      || (flt === "stopped" && !r.running)
+      || (flt === "kept" && r.kept)
+      || (flt === "toStop" && r.running && !r.kept)
+      || (flt === "bench" && r.bench)));
+  list = sortList(list, svcSort, SVC_GET);
+  paintSort("#svcTable", svcSort);
   tb.innerHTML = list.map(r => `<tr>
       <td>${escHtml(r.name)}${r.bench ? ` <span class="badge-cls cls-svcbench" title="${tr("clsSvcBenchTip")}">${tr("svcBenchTag")}</span>` : ""}</td>
       <td class="path" title="${escHtml(r.display)}">${escHtml(r.display)}</td>
@@ -651,6 +709,7 @@ const HELP = {
       <p><b>Colonna Regola</b>: in ogni riga trovi <code>Chiudi</code> (nome in <code>extra_kill</code>), <code>Tieni aperto</code> (in <code>extra_keep</code>), <code>Bench</code> (in <code>extra_bench</code>: si chiude <b>solo</b> con Bench 'em All) e il cerchio <b>↺</b> che toglie ogni regola e torna al default. La regola attiva è evidenziata in oro (Bench in azzurro), il cerchio si accende quando c'è una regola da togliere.</p>
       <p><b>Scansione dei processi</b>: non c'è un pulsante "rescan" separato perché l'inventario si rifà da solo — all'avvio dell'app e <b>ogni volta che apri Advanced</b> (più il pulsante <b>Aggiorna</b>) Einherjar rilegge i processi in esecuzione e li classifica. Se trova processi che non conosce (classe <b>Nuovo</b>) compare un <b>pallino</b> sul tab Advanced e il messaggio in basso «N nuovi programmi sconosciuti — vedi Advanced»; l'onboarding («Ripercorri onboarding») te li ripropone da scegliere.</p>
       <p><b>Caselle Mjolnir</b> (pannello Azioni rapide): il martello è <b>alto</b> quando l'azione è spenta, <b>abbassato</b> (con bagliore) quando è attiva. Passa il mouse su pulsanti, chip, classi e caselle per un suggerimento in una riga.</p>
+      <p><b>Filtri e ordinamento</b>: in <b>Programmi</b> il menu a tendina filtra per classe (Chiudi / Tieni aperto / Condizionale / Chiudi per Bench / Gestito / Nuovo) e si ordina cliccando le intestazioni Nome · Classe · Proc · RAM (MB) · Percorso (un secondo clic inverte; la freccia dorata indica la colonna attiva). La colonna <b>RAM (MB)</b> è la memoria totale usata dai processi con quel nome. In <b>Servizi</b> il filtro sceglie Tutti / in esecuzione / Da fermare / tenuti attivi / fermo / Solo Bench e le intestazioni Servizio · Descrizione · Stato · Regola ordinano allo stesso modo.</p>
       <p><b>Due linguette — Programmi · Servizi</b>: <b>Programmi</b> è la tabella dei processi (con Azioni rapide e regole); <b>Servizi</b> è la tabella dei servizi di Windows che Kill 'em All fermerebbe, con colonne Servizio · Descrizione · Stato · Regola. Nella colonna Regola: <code>Ferma</code> = verrà fermato (default), <code>Tieni attivo</code> = escluso (salvato in <code>extra_keep_svc</code>), cerchio <b>↺</b> = torna al default. Il contatore in alto («servizi da fermare: N · K tenuti attivi») conta solo quelli accesi e non tenuti. Nessuna azione preliminare: liste integrate + preset (programmi tipo Teams, Skype, Cortana, OneDrive; servizi tipo SysMain, Fax, WpnService…) marcano già tutto.</p>
       <p><b>Ripercorri onboarding</b> riapre la scelta dei programmi in evidenza.</p>` },
     { t: "CLI (lo stesso exe, scriptabile)", h: `<pre>einherjar.exe gaming  [--dry-run] [--json] [--keep-hermes] [--keep-edge]
@@ -742,6 +801,7 @@ einherjar.exe --version</pre>
       <p><b>Rule column</b>: each row has <code>Close</code> (name into <code>extra_kill</code>), <code>Keep open</code> (into <code>extra_keep</code>), <code>Bench</code> (into <code>extra_bench</code>: closed by Bench 'em All <b>only</b>) and the <b>↺</b> circle that removes any rule and goes back to default. The active rule is highlighted in gold (Bench in light blue); the circle lights up when there is a rule to remove.</p>
       <p><b>Process scan</b>: there is no separate "rescan" button because the inventory refreshes itself — on app start and <b>every time you open Advanced</b> (plus the <b>Refresh</b> button) Einherjar re-reads the running processes and classifies them. Unknown processes (<b>New</b> class) put a <b>dot</b> on the Advanced tab and the message «N unknown new programs — see Advanced» at the bottom; «Re-run onboarding» offers them again.</p>
       <p><b>Mjolnir checkboxes</b> (Quick actions panel): the hammer is <b>up</b> when the action is off, <b>slammed down</b> (with a glow) when it is on. Hover buttons, chips, classes and checkboxes for a one-line hint.</p>
+      <p><b>Filters and sorting</b>: in <b>Programs</b> the drop-down filters by class (Close / Keep open / Conditional / Close for Bench / Managed / New) and clicking Name · Class · Proc · RAM (MB) · Path sorts the table (second click reverses; the gold arrow marks the active column). The <b>RAM (MB)</b> column is the total memory used by processes with that name. In <b>Services</b> the filter picks All / running / To stop / kept running / stopped / Bench only, and the Service · Description · State · Rule headers sort the same way.</p>
       <p><b>Two tabs — Programs · Services</b>: <b>Programs</b> is the process table (with Quick actions and rules); <b>Services</b> is the table of Windows services Kill 'em All would stop, with columns Service · Description · State · Rule. Rule column: <code>Stop</code> = will be stopped (default), <code>Keep running</code> = excluded (saved in <code>extra_keep_svc</code>), <b>↺</b> circle = back to default. The counter on top («services to stop: N · K kept running») counts running, non-kept ones. No preliminary work: built-in lists + preset (programs like Teams, Skype, Cortana, OneDrive; services like SysMain, Fax, WpnService…) already mark everything.</p>
       <p><b>Re-run onboarding</b> reopens the highlighted-programs chooser.</p>` },
     { t: "CLI (same exe)", h: `<pre>einherjar.exe gaming  [--dry-run] [--json] [--keep-hermes] [--keep-edge]
@@ -1095,6 +1155,9 @@ async function boot() {
   $("btnRestore").addEventListener("click", () => doRestore());
   $("btnRefresh").addEventListener("click", refreshRows);
   $("search").addEventListener("input", renderRows);
+  $("progClass").addEventListener("change", renderRows);
+  bindSort("#progTable", progSort, renderRows);
+  bindSort("#svcTable", svcSort, renderSvcTable);
   $("flagChips").addEventListener("click", (e) => {
     const b = e.target.closest("button.chipbtn, button.chipx");
     if (b && !b.closest("#chipForm")) toggleChip(b);
@@ -1104,6 +1167,7 @@ async function boot() {
   $("subSvc").addEventListener("click", () => setAdvTab("svc"));
   $("btnSvcRefresh").addEventListener("click", refreshSvcs);
   $("svcSearch").addEventListener("input", renderSvcTable);
+  $("svcFilter").addEventListener("change", renderSvcTable);
   $("svcTbody").addEventListener("click", async (e) => {
     const b = e.target.closest("button[data-svc-act]");
     if (!b) return;

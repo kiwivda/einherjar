@@ -58,6 +58,8 @@ In cima alla scheda Advanced ci sono due linguette:
 - **Programmi** — il pannello Azioni rapide (5 caselle Mjolnir), ricerca, contatori di classe e la tabella dei processi con la colonna Regola (`Chiudi` · `Tieni aperto` · `Bench` · `↺`).
 - **Servizi** — la tabella dei servizi di Windows che Kill 'em All fermerebbe: colonne **Servizio** · **Descrizione** · **Stato** (in esecuzione / fermo) · **Regola**.
 
+Filtro (`Tutti / in esecuzione / Da fermare / tenuti attivi / fermo / Solo Bench`) e ordinamento cliccando le intestazioni Servizio · Descrizione · Stato · Regola. Nella tabella Programmi il filtro è per classe e si ordina cliccando Nome · Classe · Proc · **RAM (MB)** (memoria totale dei processi con quel nome) · Percorso.
+
 Nella colonna Regola dei servizi: `Ferma` è il default (evidenziato), `Tieni attivo` esclude il servizio (`extra_keep_svc` nel config: il motore lo salta con log `svc-keep`), il cerchio `↺` riporta al default. Il contatore in alto («servizi da fermare: N · K tenuti attivi») conta solo i servizi accesi e non tenuti; i servizi solo-Bench portano il badge **Bench**. C'è anche la ricerca dei servizi.
 
 **Preset:** oltre alle liste del motore (`rules.rs`, fotografia del .ps1) il programma aggiunge `src-tauri/src/preset.rs`:

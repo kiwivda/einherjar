@@ -96,18 +96,27 @@
         <input id="search" class="search" data-i18n-ph="searchPh" data-i18n-title="tipSearch" placeholder="Cerca processo..." />
         <button id="btnRefresh" class="btn small" data-i18n="refresh" data-i18n-title="tipRefresh">Aggiorna</button>
         <button id="btnOnboard" class="btn small" data-i18n="rerunOnboard" data-i18n-title="tipOnboard">Ripercorri onboarding</button>
+        <select id="progClass" class="filter-sel" data-i18n-title="tipProgFilter">
+          <option value="all" data-i18n="fltAll">Tutte le classi</option>
+          <option value="kill" data-i18n="clsKill">Chiudi</option>
+          <option value="keep" data-i18n="clsKeep">Tieni aperto</option>
+          <option value="cond" data-i18n="clsCond">Condizionale</option>
+          <option value="bench" data-i18n="clsBench">Chiudi per Bench</option>
+          <option value="managed" data-i18n="clsManaged">Gestito</option>
+          <option value="new" data-i18n="clsNew">Nuovo</option>
+        </select>
         <span id="classCounts" class="chips"></span>
       </div>
 
       <div class="table-wrap">
-        <table class="tbl">
+        <table id="progTable" class="tbl">
           <thead>
             <tr>
-              <th data-i18n="colName">Nome</th>
-              <th data-i18n="colClass">Classe</th>
-              <th class="num" data-i18n="colProc">Proc</th>
-              <th class="num" data-i18n="colMb">MB</th>
-              <th data-i18n="colPath">Percorso</th>
+              <th class="sortable" data-sort="name" data-i18n="colName" data-i18n-title="tipSortName">Nome</th>
+              <th class="sortable" data-sort="class" data-i18n="colClass" data-i18n-title="tipSortClass">Classe</th>
+              <th class="num sortable" data-sort="count" data-i18n="colProc" data-i18n-title="tipSortCount">Proc</th>
+              <th class="num sortable" data-sort="mb" data-i18n="colMb" data-i18n-title="tipColMb">RAM (MB)</th>
+              <th class="sortable" data-sort="path" data-i18n="colPath" data-i18n-title="tipSortPath">Percorso</th>
               <th data-i18n="colAction">Regola</th>
             </tr>
           </thead>
@@ -120,16 +129,24 @@
       <div class="row toolbar">
         <input id="svcSearch" class="search" data-i18n-ph="svcSearchPh" data-i18n-title="tipSvcSearch" placeholder="Cerca servizio..." />
         <button id="btnSvcRefresh" class="btn small" data-i18n="refresh" data-i18n-title="tipRefreshSvc">Aggiorna</button>
+        <select id="svcFilter" class="filter-sel" data-i18n-title="tipSvcFilter">
+          <option value="all" data-i18n="fltSvcAll">Tutti i servizi</option>
+          <option value="running" data-i18n="svcRunning">in esecuzione</option>
+          <option value="toStop" data-i18n="svcFltToStop">Da fermare</option>
+          <option value="kept" data-i18n="svcKeptLabel">tenuti attivi</option>
+          <option value="stopped" data-i18n="svcStopped">fermo</option>
+          <option value="bench" data-i18n="svcFltBench">Solo Bench</option>
+        </select>
         <span id="svcKeptCount" class="muted"></span>
       </div>
       <div class="table-wrap">
-        <table class="tbl">
+        <table id="svcTable" class="tbl">
           <thead>
             <tr>
-              <th data-i18n="colSvcName">Servizio</th>
-              <th data-i18n="colSvcDisplay">Descrizione</th>
-              <th data-i18n="colSvcState">Stato</th>
-              <th data-i18n="colAction">Regola</th>
+              <th class="sortable" data-sort="name" data-i18n="colSvcName" data-i18n-title="tipSortName">Servizio</th>
+              <th class="sortable" data-sort="display" data-i18n="colSvcDisplay" data-i18n-title="tipSortDisplay">Descrizione</th>
+              <th class="sortable" data-sort="running" data-i18n="colSvcState" data-i18n-title="tipSortState">Stato</th>
+              <th class="sortable" data-sort="kept" data-i18n="colAction" data-i18n-title="tipSortRule">Regola</th>
             </tr>
           </thead>
           <tbody id="svcTbody"></tbody>
