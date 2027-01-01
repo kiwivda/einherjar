@@ -21,13 +21,13 @@ const I18N = {
     restoreNow: "Ripristina ora",
     bannerPending: "C'è un ripristino in sospeso (gaming/bench attivo dal ",
     pendingShort: "ripristino in sospeso dal",
-    chipHint: "Clic per cambiare (salvato in config.json)",
-    chipHintExtra: "Clic per togliere questa regola",
+    chipHint: "Clic: passa da Tieni aperto a Chiudi",
+    chipHintExtra: "Clic: passa da Tieni aperto a Chiudi",
     chipKill: "Chiudi", chipKeep: "Tieni aperto",
-    chipDel: "Togli questo interruttore (e la sua regola)",
-    chipAdd: "aggiungi", chipAddHint: "Metti un programma tra gli interruttori",
+    chipDel: "Togli questo interruttore e la sua regola",
+    chipAdd: "aggiungi", chipAddHint: "Aggiungi un programma agli interruttori",
     chipAddPlaceholder: "nome processo (es. obs64)", chipAddOk: "ok",
-    flagsTitle: "Interruttori",
+    flagsTitle: "Azioni rapide",
     fOverlay: "Tieni aperto NVIDIA Overlay", fHermes: "Tieni aperto Hermes", fEdge: "Tieni aperto Edge",
     fSteam: "Chiudi Steam", fStream: "Tieni aperto Apollo/Sunshine",
     searchPh: "Cerca processo...", refresh: "Aggiorna",
@@ -46,7 +46,29 @@ const I18N = {
     clsKeepTip: "Protetto (extra_keep, deny-list di sistema o nomi noti come svchost, explorer, dwm): non viene mai toccato",
     clsBenchTip: "Strumento di misura: resta con Kill 'em All, viene chiuso solo in Bench",
     clsManagedTip: "Lo chiude una fase dedicata del motore (albero Hermes, Docker, WSL, script) e il Ripristino non lo riapre da solo",
-    clsNewTip: "Sconosciuto a Einherjar: non viene toccato finche' non gli dai una regola (Chiudi / Tieni aperto)"
+    clsNewTip: "Sconosciuto a Einherjar: non viene toccato finche' non gli dai una regola (Chiudi / Tieni aperto)",
+    clsCondStateTip: "Stato attuale deciso da Azioni rapide",
+    actKillTip: "Chiudi il processo in gaming",
+    actKeepTip: "Tieni aperto il processo in gaming",
+    actResetTip: "Togli la regola e torna al default",
+    tipElevate: "Riavvia l'app con permessi di amministratore",
+    tipTabEasy: "Pulsanti principali: Kill 'em All, Bench, Ripristino",
+    tipTabAdv: "Tabella processi, regole e azioni rapide",
+    tipTabLore: "Il mito degli Einherjar in tre tavole",
+    tipTabHelp: "Questo manuale",
+    tipLang: "Cambia lingua: italiano o English",
+    tipGaming: "Chiude il superfluo per giocare e salva lo stato",
+    tipBench: "Come Kill 'em All, chiude anche gli strumenti di misura",
+    tipRestore: "Riavvia servizi e app chiuse dall'ultimo intervento",
+    tipDry: "Simula senza chiudere nulla, scrive solo il log",
+    tipSearch: "Filtra la tabella per nome",
+    tipRefresh: "Rilegge i processi in esecuzione",
+    tipOnboard: "Riapre la scelta dei programmi in evidenza",
+    tipFOverlay: "Tieni aperto NVIDIA Overlay durante il gaming",
+    tipFHermes: "Tieni aperto Hermes durante il gaming",
+    tipFEdge: "Tieni aperto Edge durante il gaming",
+    tipFSteam: "Chiudi Steam durante il gaming",
+    tipFStream: "Tieni aperto Apollo/Sunshine durante il gaming"
   },
   en: {
     subtitle: "Gaming Mode", tabEasy: "Easy", tabAdv: "Advanced", tabLore: "Lore", tabHelp: "Manual", rerunOnboard: "Re-run onboarding",
@@ -68,13 +90,13 @@ const I18N = {
     running: "Running...", done: "Done",
     restoreNow: "Restore now",
     bannerPending: "Pending restore (gaming/bench active since ", pendingShort: "restore pending since",
-    chipHint: "Click to toggle (saved in config.json)",
-    chipHintExtra: "Click to remove this rule",
+    chipHint: "Click: toggles Keep open / Close",
+    chipHintExtra: "Click: toggles Keep open / Close",
     chipKill: "Close", chipKeep: "Keep open",
-    chipDel: "Remove this switch (and its rule)",
-    chipAdd: "add", chipAddHint: "Promote a program to the switches row",
+    chipDel: "Remove this switch and its rule",
+    chipAdd: "add", chipAddHint: "Add a program to the switches",
     chipAddPlaceholder: "process name (e.g. obs64)", chipAddOk: "ok",
-    flagsTitle: "Switches",
+    flagsTitle: "Quick actions",
     fOverlay: "Keep NVIDIA Overlay open", fHermes: "Keep Hermes open", fEdge: "Keep Edge open",
     fSteam: "Close Steam", fStream: "Keep Apollo/Sunshine open",
     searchPh: "Search process...", refresh: "Refresh",
@@ -93,7 +115,29 @@ const I18N = {
     clsKeepTip: "Protected (extra_keep, system deny-list or known names like svchost, explorer, dwm): never touched",
     clsBenchTip: "Measurement tool: stays during Kill 'em All, closed in Bench only",
     clsManagedTip: "Closed by a dedicated engine phase (Hermes tree, Docker, WSL, scripts) and NOT reopened by Restore",
-    clsNewTip: "Unknown to Einherjar: untouched until you give it a rule (Close / Keep open)"
+    clsNewTip: "Unknown to Einherjar: untouched until you give it a rule (Close / Keep open)",
+    clsCondStateTip: "Current state set by Quick actions",
+    actKillTip: "Close this process while gaming",
+    actKeepTip: "Keep this process open while gaming",
+    actResetTip: "Remove the rule, back to default",
+    tipElevate: "Relaunch the app as administrator",
+    tipTabEasy: "Main buttons: Kill 'em All, Bench, Restore",
+    tipTabAdv: "Process table, rules and quick actions",
+    tipTabLore: "The Einherjar myth in three plates",
+    tipTabHelp: "This manual",
+    tipLang: "Switch language: italiano or English",
+    tipGaming: "Closes everything useless and saves state",
+    tipBench: "Like Kill 'em All, also closes measuring tools",
+    tipRestore: "Restarts services and reopens closed apps",
+    tipDry: "Simulates without closing anything, log only",
+    tipSearch: "Filter the table by name",
+    tipRefresh: "Re-read running processes",
+    tipOnboard: "Reopen the highlighted-programs chooser",
+    tipFOverlay: "Keep NVIDIA Overlay open while gaming",
+    tipFHermes: "Keep Hermes open while gaming",
+    tipFEdge: "Keep Edge open while gaming",
+    tipFSteam: "Close Steam while gaming",
+    tipFStream: "Keep Apollo/Sunshine open while gaming"
   }
 };
 
@@ -112,6 +156,7 @@ function applyLang() {
   document.documentElement.lang = lang;
   document.querySelectorAll("[data-i18n]").forEach(el => { el.textContent = tr(el.dataset.i18n); });
   document.querySelectorAll("[data-i18n-ph]").forEach(el => { el.placeholder = tr(el.dataset.i18nPh); });
+  document.querySelectorAll("[data-i18n-title]").forEach(el => { el.title = tr(el.dataset.i18nTitle); });
   $("langBtn").textContent = lang.toUpperCase();
   renderBadge(); renderBanner(); renderChips(); renderResult(); renderRows();
   if (view === "lore") renderLore();
@@ -294,6 +339,44 @@ function toggleChip(btn) {
   });
 }
 
+// ---------------------------------------------------------------- ICONE
+const MJ_SVG = `<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2.4" y="3.6" width="19.2" height="6.6" rx="2"/><rect x="9.4" y="9.2" width="5.2" height="10.6" rx="1.7"/><circle cx="12" cy="20.4" r="1.7"/></svg>`;
+const RESET_SVG = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.4v4.4h4.4"/></svg>`;
+
+// Sostituisce la casella nativa con una "Mjolnir": alta se spenta, abbassata se attiva.
+function decorateChecks(rootEl) {
+  (rootEl || document).querySelectorAll("label.chk > input[type=checkbox], label.ob-chk > input[type=checkbox]").forEach(inp => {
+    if (inp.nextElementSibling && inp.nextElementSibling.classList && inp.nextElementSibling.classList.contains("mj")) return;
+    const s = document.createElement("span");
+    s.className = "mj";
+    s.setAttribute("aria-hidden", "true");
+    s.innerHTML = MJ_SVG;
+    inp.after(s);
+  });
+}
+
+// Stato attuale delle classi condizionali = quello impostato in Azioni rapide.
+function condState(name) {
+  if (!cfg) return "kill";
+  const f = cfg.flags;
+  switch (name) {
+    case "msedge": return f.keep_edge ? "keep" : "kill";
+    case "nvidia overlay": return f.keep_overlay ? "keep" : "kill";
+    case "steam": return f.kill_steam ? "kill" : "keep";
+    case "sunshine":
+    case "encoderserver": return f.keep_streaming ? "keep" : "kill";
+    default: return "kill";
+  }
+}
+
+function badgeFor(r) {
+  if (r.class === "cond") {
+    const st = condState(r.name);
+    return `<span class="badge-cls cls-${st}" title="${tr("clsCondStateTip")}">${tr(st === "keep" ? "clsKeep" : "clsKill")}</span>`;
+  }
+  return clsBadge(r.class);
+}
+
 function clsBadge(c) {
   const map = { kill: "clsKill", cond: "clsCond", keep: "clsKeep", bench: "clsBench", managed: "clsManaged", new: "clsNew" };
   const tip = { kill: "clsKillTip", cond: "clsCondTip", keep: "clsKeepTip", bench: "clsBenchTip", managed: "clsManagedTip", new: "clsNewTip" };
@@ -313,18 +396,19 @@ function renderRows() {
   const list = rows.filter(r => !q || r.name.includes(q) || (r.path || "").toLowerCase().includes(q));
   tb.innerHTML = list.map(r => {
     const { inKill, inKeep } = rowActions(r.name);
-    let act = "";
-    if (inKill) act = `<button class="btn small" data-act="reset" data-name="${r.name}">${tr("actReset")}</button>`;
-    else if (inKeep) act = `<button class="btn small" data-act="reset" data-name="${r.name}">${tr("actReset")}</button>`;
-    else if (r.class === "kill" || r.class === "cond") act = `<button class="btn small" data-act="keep" data-name="${r.name}">${tr("actKeep")}</button>`;
-    else act = `<button class="btn small" data-act="kill" data-name="${r.name}">${tr("actKill")}</button>`;
+    const hasRule = inKill || inKeep;
+    const act = `<div class="rulebtns">
+      <button class="btn small rulebtn ${inKill ? "on" : ""}" data-act="kill" data-name="${r.name}" title="${tr("actKillTip")}">${tr("actKill")}</button>
+      <button class="btn small rulebtn ${inKeep ? "on" : ""}" data-act="keep" data-name="${r.name}" title="${tr("actKeepTip")}">${tr("actKeep")}</button>
+      <button class="btn small resetbtn ${hasRule ? "on" : ""}" data-act="reset" data-name="${r.name}" title="${tr("actResetTip")}" aria-label="${tr("actReset")}"${hasRule ? "" : " disabled"}>${RESET_SVG}</button>
+    </div>`;
     return `<tr>
       <td>${r.name}${inKill ? " *" : ""}${inKeep ? " †" : ""}</td>
-      <td>${clsBadge(r.class)}</td>
+      <td>${badgeFor(r)}</td>
       <td class="num">${r.count}</td>
       <td class="num">${r.mb}</td>
       <td class="path" title="${(r.path || "").replace(/"/g, "&quot;")}">${r.path || ""}</td>
-      <td>${act}</td>
+      <td class="rulecell">${act}</td>
     </tr>`;
   }).join("");
   // conteggi
@@ -443,7 +527,7 @@ const HELP = {
       <tr><td><b>Bench</b></td><td>come Kill 'em All, più gli strumenti di misura: Aquasuite, HWiNFO64, Afterburner + RTSS, PresentMon, overlay/servizi NV display, GameInput. Per benchmark puliti.</td></tr>
       <tr><td><b>Ripristino</b></td><td>rilegge <code>state.json</code>, riavvia i servizi fermati e riapre le app chiuse (con il token utente), poi Docker Desktop e Hermes. WSL resta spento. Card bordata d'oro = ripristino in sospeso (con data).</td></tr>
       <tr><td><b>Dry run</b></td><td>non chiude nulla: scrive solo il piano nel log.</td></tr></table>` },
-    { t: "Easy — gli interruttori (chip)", h: `<p>Ogni interruttore risponde a una domanda sola: <b>in gaming lo tengo aperto o lo chiudo?</b> Acceso = <b>Tieni aperto X</b>; spento = <b>Chiudi X</b>. Lo stato vive in <code>config.json</code> (ON → <code>extra_keep</code> / flag di keep, OFF → <code>extra_kill</code>).</p><table class="helptbl">
+    { t: "Azioni rapide — i chip (Easy)", h: `<p>Sono le <b>Azioni rapide</b> (in Advanced trovi gli stessi 5 interruttori di base nel pannello <b>Azioni rapide</b>). Ogni chip risponde a una domanda sola: <b>in gaming lo tengo aperto o lo chiudo?</b> Acceso = <b>Tieni aperto X</b>; spento = <b>Chiudi X</b>. Lo stato vive in <code>config.json</code> (ON → <code>extra_keep</code> / flag di keep, OFF → <code>extra_kill</code>).</p><table class="helptbl">
       <tr><th>All'avvio</th><th>Stato</th><th>Effetto</th></tr>
       <tr><td>Tieni aperto NVIDIA Overlay</td><td><b>acceso</b></td><td>non chiude l'overlay NVIDIA (serve a ShadowPlay)</td></tr>
       <tr><td>Chiudi Hermes</td><td>spento</td><td>chiude Hermes gateway + desktop</td></tr>
@@ -454,13 +538,15 @@ const HELP = {
     { t: "Advanced — tabella e regole", h: `<p>I 5 interruttori di base, la ricerca, il numero di servizi che verrebbero fermati e la tabella dei processi (Nome, Classe, Proc, MB, Percorso, Regola). La classe si vede nella colonna <b>Classe</b> (passa il mouse sul badge per il suggerimento).</p><table class="helptbl">
       <tr><th>Classe</th><th>Cosa vuol dire</th></tr>
       <tr><td>Chiudi</td><td>in lista nera o in <code>extra_kill</code>: viene chiuso da Kill 'em All</td></tr>
-      <tr><td>Condizionale</td><td>dipende da un interruttore: Edge, Overlay NVIDIA, Steam, Apollo/Sunshine. Si chiude o resta a seconda del chip</td></tr>
+      <tr><td>Condizionale</td><td>dipende da un'azione rapida: Edge, Overlay NVIDIA, Steam, Apollo/Sunshine. In tabella <b>non</b> compare la parola «Condizionale»: compare lo stato attuale, <b>Tieni aperto</b> o <b>Chiudi</b>, deciso dai chip</td></tr>
       <tr><td>Tieni aperto</td><td>protetto: in <code>extra_keep</code>, nella deny-list di sistema o fra i nomi noti (svchost, explorer, dwm…). Non viene toccato</td></tr>
       <tr><td>Gestito</td><td>lo chiude una fase dedicata del motore — albero Hermes (hermes, node, python, uv…), Docker Desktop, WSL, script — e <b>non</b> viene riaperto dal Ripristino</td></tr>
       <tr><td>Chiudi per Bench</td><td>strumento di misura (Aquasuite, HWiNFO64, Afterburner/RTSS, PresentMon, GameInput): resta con Kill 'em All, si chiude solo in Bench</td></tr>
       <tr><td>Nuovo</td><td>sconosciuto a Einherjar: non viene toccato finché non gli dai una regola (Chiudi / Tieni aperto) o lo promuovi a chip</td></tr></table>
       <p><b>Gestito ≠ Condizionale.</b> Il <b>condizionale</b> decide con te: se l'interruttore dice «Tieni aperto» resta, altrimenti si chiude. Il <b>gestito</b> invece si chiude con una procedura del motore (kill dell'albero di processo, spegnimento Docker/WSL) e il Ripristino non lo riapre da solo: o lo riavvii tu, o riparte alla riaccensione.</p>
-      <p><b>Regola per riga</b>: <code>Chiudi</code> → nome in <code>extra_kill</code>; <code>Tieni aperto</code> → in <code>extra_keep</code>; <code>reset</code> → toglie la regola utente. <b>Ripercorri onboarding</b> riapre la scelta dei programmi in evidenza.</p>` },
+      <p><b>Colonna Regola</b>: in ogni riga trovi <code>Chiudi</code> (nome in <code>extra_kill</code>), <code>Tieni aperto</code> (in <code>extra_keep</code>) e il cerchio <b>↺</b> che toglie la regola e torna al default — il cerchio si accende in oro quando una regola c'è. La regola attiva è evidenziata in oro.</p>
+      <p><b>Caselle Mjolnir</b> (pannello Azioni rapide): il martello è <b>alto</b> quando l'azione è spenta, <b>abbassato</b> (con bagliore) quando è attiva. Passa il mouse su pulsanti, chip, classi e caselle per un suggerimento in una riga.</p>
+      <p><b>Ripercorri onboarding</b> riapre la scelta dei programmi in evidenza.</p>` },
     { t: "CLI (lo stesso exe, scriptabile)", h: `<pre>einherjar.exe gaming  [--dry-run] [--json] [--keep-hermes] [--keep-edge]
                       [--kill-steam] [--keep-streaming] [--no-keep-overlay]
 einherjar.exe bench   [stesse opzioni]
@@ -523,7 +609,7 @@ einherjar.exe --version</pre>
       <tr><td><b>Bench</b></td><td>as Kill 'em All plus measurement tools: Aquasuite, HWiNFO64, Afterburner + RTSS, PresentMon, NV display overlay/services, GameInput. For clean benchmarks.</td></tr>
       <tr><td><b>Restore</b></td><td>re-reads <code>state.json</code>, restarts stopped services and reopens closed apps (as the user, not elevated), then Docker Desktop and Hermes. WSL stays off. Gold-bordered card = pending restore (with date).</td></tr>
       <tr><td><b>Dry run</b></td><td>changes nothing: only logs the plan.</td></tr></table>` },
-    { t: "Easy — the switches (chips)", h: `<p>Every switch answers one question: <b>while gaming, do I keep it open or close it?</b> ON = <b>Keep open X</b>; OFF = <b>Close X</b>. State lives in <code>config.json</code> (ON → <code>extra_keep</code> / keep flags, OFF → <code>extra_kill</code>).</p>
+    { t: "Quick actions — the chips (Easy)", h: `<p>These are the <b>Quick actions</b> (Advanced shows the same 5 base switches in the <b>Quick actions</b> panel). Every chip answers one question: <b>while gaming, do I keep it open or close it?</b> ON = <b>Keep open X</b>; OFF = <b>Close X</b>. State lives in <code>config.json</code> (ON → <code>extra_keep</code> / keep flags, OFF → <code>extra_kill</code>).</p>
       <table class="helptbl">
       <tr><th>At startup</th><th>State</th><th>Effect</th></tr>
       <tr><td>Keep open NVIDIA Overlay</td><td><b>on</b></td><td>does not close the NVIDIA overlay (ShadowPlay)</td></tr>
@@ -536,13 +622,15 @@ einherjar.exe --version</pre>
       <table class="helptbl">
       <tr><th>Class</th><th>Meaning</th></tr>
       <tr><td>Close</td><td>on the blacklist or in <code>extra_kill</code>: closed by Kill 'em All</td></tr>
-      <tr><td>Conditional</td><td>depends on a switch: Edge, NVIDIA Overlay, Steam, Apollo/Sunshine. Closed or kept by the chip</td></tr>
+      <tr><td>Conditional</td><td>depends on a quick action: Edge, NVIDIA Overlay, Steam, Apollo/Sunshine. In the table the word “Conditional” is <b>not</b> shown: you see the current state, <b>Keep open</b> or <b>Close</b>, set by the chips</td></tr>
       <tr><td>Keep open</td><td>protected: in <code>extra_keep</code>, system deny-list or known names (svchost, explorer, dwm…). Never touched</td></tr>
       <tr><td>Managed</td><td>closed by a dedicated engine phase — Hermes tree (hermes, node, python, uv…), Docker Desktop, WSL, scripts — and <b>not</b> reopened by Restore</td></tr>
       <tr><td>Close for Bench</td><td>measurement tool (Aquasuite, HWiNFO64, Afterburner/RTSS, PresentMon, GameInput): stays during Kill 'em All, closed in Bench only</td></tr>
       <tr><td>New</td><td>unknown to Einherjar: untouched until you give it a rule (Close / Keep open) or promote it to a chip</td></tr></table>
       <p><b>Managed ≠ Conditional.</b> A <b>conditional</b> app is decided with you: if the switch says “Keep open” it stays, otherwise it closes. A <b>managed</b> one is closed by an engine procedure (process-tree kill, Docker/WSL shutdown) and Restore does not reopen it by itself.</p>
-      <p><b>Row rule</b>: <code>Close</code> → <code>extra_kill</code>; <code>Keep open</code> → <code>extra_keep</code>; <code>reset</code> → removes the user rule. <b>Re-run onboarding</b> reopens the highlighted-programs chooser.</p>` },
+      <p><b>Rule column</b>: each row has <code>Close</code> (name into <code>extra_kill</code>), <code>Keep open</code> (into <code>extra_keep</code>) and the <b>↺</b> circle that removes the rule and goes back to default — it lights gold when a rule exists. The active rule is highlighted in gold.</p>
+      <p><b>Mjolnir checkboxes</b> (Quick actions panel): the hammer is <b>up</b> when the action is off, <b>slammed down</b> (with a glow) when it is on. Hover buttons, chips, classes and checkboxes for a one-line hint.</p>
+      <p><b>Re-run onboarding</b> reopens the highlighted-programs chooser.</p>` },
     { t: "CLI (same exe)", h: `<pre>einherjar.exe gaming  [--dry-run] [--json] [--keep-hermes] [--keep-edge]
                       [--kill-steam] [--keep-streaming] [--no-keep-overlay]
 einherjar.exe bench   [same options]
@@ -653,6 +741,7 @@ function obRender() {
         </div>
         <p class="ob-note">${tr("obSkipNote")}</p>
       </div>`;
+    decorateChecks(box);
     $("obSkip").addEventListener("click", finishOnboard);
     $("obSave").addEventListener("click", () => {
       const picked = {};
@@ -777,6 +866,7 @@ async function boot() {
   await refreshStats();
   refreshSvcs();
   applyCfgToInputs();
+  decorateChecks(document);
 
   try {
     await window.__TAURI__.event.listen("progress", (ev) => {
@@ -833,6 +923,7 @@ async function boot() {
     if (act === "keep") cfg.extra_keep.push(name);
     if (act === "kill") cfg.extra_kill.push(name);
     await saveCfg();
+    renderChips();
     await refreshRows();
   });
 

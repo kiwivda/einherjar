@@ -24,9 +24,9 @@ Einherjar (antico norreno: *coloro che combattono da soli*) è un'app Windows **
 - **Ripristino** — rilegge `state.json`, riavvia i servizi fermati e riapre le app chiuse (con il token utente, non elevato), poi Docker Desktop e Hermes gateway + desktop. WSL resta spento. Se la card è bordata d'oro c'è un ripristino in sospeso (data indicata sotto il titolo).
 - **Dry run** — non chiude nulla: scrive solo il piano nel log.
 
-### Gli interruttori (chip della schermata Easy)
+### Azioni rapide (chip della schermata Easy)
 
-Ogni interruttore risponde a una domanda sola: **in gaming lo tengo aperto o lo chiudo?** Acceso = **`Tieni aperto X`**, spento = **`Chiudi X`**. Lo stato vive in `config.json`: acceso → `extra_keep` (o flag di keep), spento → `extra_kill` (o flag di kill).
+Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni chip risponde a una domanda sola: **in gaming lo tengo aperto o lo chiudo?** Acceso = **`Tieni aperto X`**, spento = **`Chiudi X`**. Lo stato vive in `config.json`: acceso → `extra_keep` (o flag di keep), spento → `extra_kill` (o flag di kill).
 
 | All'avvio (default) | Stato | Effetto |
 |---|---|---|
@@ -49,14 +49,14 @@ Ogni interruttore risponde a una domanda sola: **in gaming lo tengo aperto o lo 
 | Classe | vedi tabella sotto (col passaggio del mouse sul badge compare il suggerimento) |
 | Proc / MB | istanze e RAM occupata |
 | Percorso | exe del processo |
-| Regola | `Chiudi` → aggiunge il nome a `extra_kill`; `Tieni aperto` → a `extra_keep`; `reset` → toglie la regola utente |
+| Regola | tre pulsanti per riga: `Chiudi` → nome in `extra_kill`; `Tieni aperto` → in `extra_keep`; cerchio `↺` = reset (toglie la regola, torna al default). La regola attiva è in oro; il cerchio `↺` si accende in oro quando una regola c'è |
 
 #### Le classi (chip della colonna Classe)
 
 | Classe | Cosa vuol dire |
 |---|---|
 | **Chiudi** | in lista nera o in `extra_kill`: viene chiuso da Kill 'em All |
-| **Condizionale** | dipende da un interruttore: Edge, Overlay NVIDIA, Steam, Apollo/Sunshine (`encoderserver`). Si chiude o resta a seconda del chip |
+| **Condizionale** | dipende da un'azione rapida: Edge, Overlay NVIDIA, Steam, Apollo/Sunshine (`encoderserver`). In tabella **non** compare la parola «Condizionale»: compare lo stato attuale, **Tieni aperto** o **Chiudi**, deciso dai chip |
 | **Tieni aperto** | protetto: in `extra_keep`, nella deny-list di sistema o fra i nomi noti (svchost, explorer, dwm…). Non viene toccato |
 | **Gestito** | lo chiude una fase dedicata del motore — albero Hermes (`hermes`, `node`, `python`, `uv`…), Docker Desktop, WSL, script — e **non** viene riaperto dal Ripristino |
 | **Chiudi per Bench** | strumento di misura (Aquasuite, HWiNFO64, Afterburner/RTSS, PresentMon, GameInput): resta con Kill 'em All, si chiude solo in Bench |
@@ -65,6 +65,8 @@ Ogni interruttore risponde a una domanda sola: **in gaming lo tengo aperto o lo 
 **Gestito ≠ Condizionale.** Il *condizionale* decide con te: se l'interruttore dice «Tieni aperto» resta, altrimenti si chiude. Il *gestito* invece si chiude con una procedura del motore (kill dell'albero di processo, spegnimento Docker/WSL) e il Ripristino non lo riapre da solo: o lo riavvii tu, o riparte alla riaccensione.
 
 I tre contatori in alto (`8 chiudi · 28 tieni aperti · 1 nuovi`) contano le righe per classe principale.
+
+**Caselle Mjolnir** (pannello Azioni rapide): il martello è **alto** quando l'azione è spenta e **abbassato** (con bagliore) quando è attiva. **Suggerimenti**: passando il mouse su pulsanti, chip, badge di classe, caselle e voci di regola compare un popup in una riga (max 10 parole).
 
 La ricerca filtra per nome. «Ripercorri onboarding» riapre la scelta dei programmi in evidenza.
 

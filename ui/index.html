@@ -18,14 +18,14 @@
     </div>
     <div class="top-right">
       <span id="adminBadge" class="badge">…</span>
-      <button id="elevBtn" class="btn small hidden" data-i18n="elevate">Riavvia come amministratore</button>
+      <button id="elevBtn" class="btn small hidden" data-i18n="elevate" data-i18n-title="tipElevate">Riavvia come amministratore</button>
       <div class="tabs">
-        <button id="tabEasy" class="tab active" data-i18n="tabEasy">Easy</button>
-        <button id="tabAdv" class="tab" data-i18n="tabAdv">Advanced</button>
-        <button id="tabLore" class="tab" data-i18n="tabLore">Storia</button>
-        <button id="tabHelp" class="tab" data-i18n="tabHelp">?</button>
+        <button id="tabEasy" class="tab active" data-i18n="tabEasy" data-i18n-title="tipTabEasy">Easy</button>
+        <button id="tabAdv" class="tab" data-i18n="tabAdv" data-i18n-title="tipTabAdv">Advanced</button>
+        <button id="tabLore" class="tab" data-i18n="tabLore" data-i18n-title="tipTabLore">Storia</button>
+        <button id="tabHelp" class="tab" data-i18n="tabHelp" data-i18n-title="tipTabHelp">?</button>
       </div>
-      <button id="langBtn" class="lang">IT</button>
+      <button id="langBtn" class="lang" data-i18n-title="tipLang">IT</button>
     </div>
   </header>
 
@@ -37,17 +37,17 @@
     </div>
 
     <div class="cards">
-      <button id="btnGaming" class="card primary">
+      <button id="btnGaming" class="card primary" data-i18n-title="tipGaming">
         <span class="card-title" data-i18n="cardGaming">Kill 'em All</span>
         <span class="card-sub" data-i18n="cardGamingSub">Chiude tutto il superfluo per giocare</span>
         <span class="card-meta" id="metaGaming"></span>
       </button>
-      <button id="btnBench" class="card">
+      <button id="btnBench" class="card" data-i18n-title="tipBench">
         <span class="card-title" data-i18n="cardBench">Bench</span>
         <span class="card-sub" data-i18n="cardBenchSub">Chiude anche gli strumenti di misura</span>
         <span class="card-meta" id="metaBench"></span>
       </button>
-      <button id="btnRestore" class="card">
+      <button id="btnRestore" class="card" data-i18n-title="tipRestore">
         <span class="card-title" data-i18n="cardRestore">Ripristino</span>
         <span class="card-sub" data-i18n="cardRestoreSub">Riapre app e servizi chiusi</span>
         <span class="card-meta" id="metaRestore"></span>
@@ -55,7 +55,7 @@
     </div>
 
     <div class="row opts">
-      <label class="chk"><input type="checkbox" id="chkDry" /> <span data-i18n="dryRun">Dry run (non chiude nulla)</span></label>
+      <label class="chk" data-i18n-title="tipDry"><input type="checkbox" id="chkDry" /> <span data-i18n="dryRun">Dry run (non chiude nulla)</span></label>
       <span id="flagChips" class="chips"></span>
     </div>
 
@@ -74,18 +74,18 @@
     <div class="panel">
       <div class="panel-title" data-i18n="flagsTitle">Interruttori</div>
       <div class="flags">
-        <label class="chk"><input type="checkbox" id="fOverlay" /> <span data-i18n="fOverlay">Tieni NVIDIA Overlay</span></label>
-        <label class="chk"><input type="checkbox" id="fHermes" /> <span data-i18n="fHermes">Tieni Hermes</span></label>
-        <label class="chk"><input type="checkbox" id="fEdge" /> <span data-i18n="fEdge">Non chiudere Edge</span></label>
-        <label class="chk"><input type="checkbox" id="fSteam" /> <span data-i18n="fSteam">Chiudi anche Steam</span></label>
-        <label class="chk"><input type="checkbox" id="fStream" /> <span data-i18n="fStream">Tieni Apollo/Sunshine</span></label>
+        <label class="chk" data-i18n-title="tipFOverlay"><input type="checkbox" id="fOverlay" /> <span data-i18n="fOverlay">Tieni NVIDIA Overlay</span></label>
+        <label class="chk" data-i18n-title="tipFHermes"><input type="checkbox" id="fHermes" /> <span data-i18n="fHermes">Tieni Hermes</span></label>
+        <label class="chk" data-i18n-title="tipFEdge"><input type="checkbox" id="fEdge" /> <span data-i18n="fEdge">Non chiudere Edge</span></label>
+        <label class="chk" data-i18n-title="tipFSteam"><input type="checkbox" id="fSteam" /> <span data-i18n="fSteam">Chiudi anche Steam</span></label>
+        <label class="chk" data-i18n-title="tipFStream"><input type="checkbox" id="fStream" /> <span data-i18n="fStream">Tieni Apollo/Sunshine</span></label>
       </div>
     </div>
 
     <div class="row toolbar">
-      <input id="search" class="search" data-i18n-ph="searchPh" placeholder="Cerca processo..." />
-      <button id="btnRefresh" class="btn small" data-i18n="refresh">Aggiorna</button>
-      <button id="btnOnboard" class="btn small" data-i18n="rerunOnboard">Ripercorri onboarding</button>
+      <input id="search" class="search" data-i18n-ph="searchPh" data-i18n-title="tipSearch" placeholder="Cerca processo..." />
+      <button id="btnRefresh" class="btn small" data-i18n="refresh" data-i18n-title="tipRefresh">Aggiorna</button>
+      <button id="btnOnboard" class="btn small" data-i18n="rerunOnboard" data-i18n-title="tipOnboard">Ripercorri onboarding</button>
       <span id="svcCount" class="muted"></span>
       <span id="classCounts" class="chips"></span>
     </div>

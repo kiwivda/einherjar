@@ -2,6 +2,19 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.2.12] — 2027-01-01
+
+- **Advanced — classe condizionale**: al posto della parola «Condizionale» il badge mostra lo stato
+  reale deciso in Azioni rapide (`Tieni aperto` / `Chiudi`), con suggerimento.
+- **«Interruttori» → «Azioni rapide»** (pannello in Advanced; IT/EN `Quick actions`).
+- **Caselle di spunta Mjolnir**: il martello è alto a riposo e si abbassa con bagliore quando è attivo
+  (vale per Azioni rapide, Dry run e onboarding). Restano checkbox veri, accessibili da tastiera.
+- **Colonna Regola**: tre comandi per riga — `Chiudi`, `Tieni aperto` e il cerchio `↺` (reset) a destra;
+  la regola attiva è in oro, il cerchio si accende quando c'è una regola da togliere.
+- **Suggerimenti** (title) su tutti i controlli cliccabili — pulsanti, chip, caselle, tab, righe —
+  con testi in una riga (≤ 10 parole), IT/EN.
+- Manuale in-app, `MANUAL.md`, `README` e screenshot aggiornati.
+
 ## [0.2.11] — 2027-01-01
 
 - **Storia — nuovo banner**: `ui/lore/hero.webp` (1792×768, generato in locale) dedicato al titolo:

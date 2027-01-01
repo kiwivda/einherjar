@@ -54,8 +54,9 @@ Le tre tavole:
 
 ## Interfaccia
 
-- **Easy** — i tre pulsanti, la casella Dry run e la riga degli **interruttori**.
+- **Easy** — i tre pulsanti, la casella Dry run (Mjolnir) e la riga delle **Azioni rapide** (chip).
   Un solo verbo per tutti: **acceso = `Tieni aperto X`**, **spento = `Chiudi X`**.
+  Tutti i controlli hanno un suggerimento al passaggio del mouse.
   - i 5 interruttori di base (NVIDIA Overlay, Hermes, Edge, Steam, Apollo/Sunshine)
     compaiono solo se il software è installato su questo PC (o se il valore è stato
     cambiato dal default);
@@ -63,9 +64,9 @@ Le tre tavole:
     passare da «Tieni aperto» a «Chiudi» e ✕ per rimuoverli;
   - **`+ aggiungi`** per promuovere un programma (nome con autocompletamento) a interruttore,
     scegliendo se all'inizio va tenuto aperto o chiuso.
-- **Advanced** — tabella dei processi classificati (Chiudi · Condizionale · Tieni aperto · Gestito ·
-  Chiudi per Bench · Nuovo) con regola per riga (Chiudi · Tieni aperto · reset), ricerca, i 5 flag,
-  numero servizi, «Ripercorri onboarding».
+- **Advanced** — pannello **Azioni rapide** (5 caselle Mjolnir: martello alto = spento, abbassato = attivo),
+  tabella dei processi (Chiudi · Tieni aperto · Gestito · Chiudi per Bench · Nuovo; le condizionali mostrano
+  lo stato dato dai chip), colonna **Regola** con Chiudi · Tieni aperto · ↺ reset, ricerca, servizi, «Ripercorri onboarding».
 - **Storia** — il mito degli einherjar raccontato in tre tavole illustrate (IT/EN).
 - **Manuale** — guida sintetica in-app (IT/EN): pulsanti, interruttori, classi, CLI, tutti i campi di `config.json`.
 - **Advanced → Ripercorri onboarding** — riapre la scelta dei programmi in evidenza.

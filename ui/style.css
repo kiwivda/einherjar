@@ -67,10 +67,10 @@ h1{margin:0;font-size:22px;letter-spacing:5px;color:var(--gold)}
 .badge-cls{font-size:10px;border-radius:999px;padding:2px 8px;border:1px solid var(--line);letter-spacing:.5px}
 .cls-kill{color:var(--red-hot);border-color:#5a1a1f}
 .cls-cond{color:var(--gold);border-color:var(--gold-dim)}
-.cls-keep{color:var(--muted)}
+.cls-keep{color:var(--ok);border-color:#214d2b}
 .cls-bench{color:#7fb6ff;border-color:#28405e}
 .cls-managed{color:#b9a9c9;border-color:#3a2f47}
-.cls-new{color:var(--ok);border-color:#214d2b}
+.cls-new{color:#cfc6b4;border-color:#463d33}
 .bottom{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:11px;color:var(--muted)}
 .paths{flex:1}
 .verfoot{color:var(--gold);letter-spacing:1.5px;font-weight:600;font-size:11px;opacity:.9;white-space:nowrap}
@@ -167,3 +167,24 @@ h1{margin:0;font-size:22px;letter-spacing:5px;color:var(--gold)}
 .helptbl td,.helptbl th{border:1px solid #241c1c;padding:4px 7px;text-align:left;vertical-align:top}
 .helptbl th{background:#171211;color:var(--gold);font-weight:600}
 .helptbl td:first-child{white-space:nowrap;color:var(--gold-dim, #c9a45f)}
+
+/* ---------- CHECKBOX MJOLNIR ---------- */
+label.chk,label.ob-chk{position:relative}
+.chk input[type=checkbox],.ob-chk input[type=checkbox],.ob-row input[type=checkbox]{position:absolute;opacity:0;width:1px;height:1px;margin:0;pointer-events:none}
+.mj{width:28px;height:28px;flex:none;border:1px solid var(--line);border-radius:8px;background:#120e0e;display:inline-flex;align-items:center;justify-content:center;position:relative;overflow:hidden;transition:border-color .15s,box-shadow .15s,background .15s}
+.mj svg{width:19px;height:19px;display:block;transform:translateY(-4px);transition:transform .18s cubic-bezier(.2,.9,.3,1.35);fill:#8a8071}
+.mj::after{content:"";position:absolute;left:14%;right:14%;bottom:3px;height:1px;background:linear-gradient(90deg,transparent,var(--gold-dim),transparent);opacity:.55}
+input:checked + .mj{border-color:var(--gold);background:radial-gradient(ellipse 90% 70% at 50% 100%, rgba(232,176,75,.45), transparent 72%),#17110d;box-shadow:0 0 10px rgba(232,176,75,.28)}
+input:checked + .mj svg{transform:translateY(3px);fill:var(--gold)}
+input:focus-visible + .mj{outline:2px solid var(--gold);outline-offset:2px}
+input:checked + .mj::before{content:"";position:absolute;left:50%;bottom:1px;width:20px;height:7px;transform:translateX(-50%);background:radial-gradient(ellipse at center, rgba(255,214,120,.9), transparent 70%);animation:mjhit .25s ease}
+@keyframes mjhit{from{opacity:0;transform:translateX(-50%) scale(.4)}to{opacity:1}}
+
+/* ---------- COLONNA REGOLA ---------- */
+.rulecell{white-space:nowrap;text-align:right}
+.rulebtns{display:inline-flex;align-items:center;gap:4px}
+.btn.small.rulebtn{padding:2px 8px;font-size:11px}
+.btn.small.rulebtn.on{border-color:var(--gold);color:var(--gold);background:#1c150e;box-shadow:0 0 8px rgba(232,176,75,.2)}
+.btn.small.resetbtn{width:24px;height:24px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;color:#b3a58c}
+.btn.small.resetbtn svg{flex:none;display:block}
+.btn.small.resetbtn.on{border-color:var(--gold);color:var(--gold);background:#1c150e}
