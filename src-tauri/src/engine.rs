@@ -64,13 +64,15 @@ pub struct Config {
     pub extra_keep: Vec<String>,
     /// Nomi marcati dall'utente come "Bench": si chiudono solo in modalita' Bench.
     pub extra_bench: Vec<String>,
+    /// Servizi Windows da NON fermare (restano attivi anche durante Kill 'em All).
+    pub extra_keep_svc: Vec<String>,
     pub chips: Vec<Chip>,
     /// true dopo che l'utente ha completato (o saltato esplicitamente) l'onboarding
     pub onboarded: bool,
 }
 impl Default for Config {
     fn default() -> Self {
-        Self { lang: "it".into(), flags: Flags::default(), extra_kill: vec![], extra_keep: vec![], extra_bench: vec![], chips: vec![], onboarded: false }
+        Self { lang: "it".into(), flags: Flags::default(), extra_kill: vec![], extra_keep: vec![], extra_bench: vec![], extra_keep_svc: vec![], chips: vec![], onboarded: false }
     }
 }
 
@@ -784,6 +786,10 @@ impl<'a> Runner<'a> {
             }
             let matched = patterns.iter().any(|pat| rules::like(&s.name, pat) || rules::like(&s.display, pat));
             if !matched {
+                continue;
+            }
+            if self.cfg.extra_keep_svc.iter().any(|x| x.eq_ignore_ascii_case(&s.name)) {
+                self.log.push(serde_json::json!({"t":"svc-keep","name":s.name}));
                 continue;
             }
             if s.name == "ApolloService" && self.flags.keep_streaming {

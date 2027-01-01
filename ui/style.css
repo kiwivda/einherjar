@@ -219,3 +219,10 @@ input:checked + .mj::before{content:"";position:absolute;left:50%;bottom:1px;wid
 .card .card-title{letter-spacing:.5px}
 #tabAdv{display:inline-flex;align-items:center;gap:6px}
 .btn.small.benchbtn.on{border-color:#7fb6ff;color:#9fc6ff;background:#101a26;box-shadow:0 0 8px rgba(127,182,255,.25)}
+
+/* ---------- SERVIZI IN ADVANCED ---------- */
+.svc-list{display:flex;flex-wrap:wrap;gap:5px;max-height:96px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:7px 8px;background:var(--panel2)}
+.svcchip{font-size:11px;letter-spacing:0}
+.svcchip.svc-stop{border-color:#5a1a1f;color:#e8a0a0;background:#1a1011}
+.svcchip.svc-kept{border-color:var(--line);color:var(--muted);background:transparent;opacity:.75}
+.svc-hint{font-size:11px;margin:6px 0 0}

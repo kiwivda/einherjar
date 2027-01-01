@@ -2,6 +2,16 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.6.0] — 2027-01-01
+
+- **Preset già attivo al primo avvio**: le liste integrate marcano già i programmi
+  (`Chiudi`) e i servizi; l'onboarding ora lo dice esplicitamente («{n} programmi e {m} servizi già
+  marcati nelle liste integrate: non devi fare nulla») così nessuno deve spulciare l'elenco.
+- **Pannello Servizi di Windows in Advanced**: elenco dei servizi accesi che Kill 'em All fermerebbe,
+  ciascuno come chip — rosso = verrà fermato, grigio = tenuto attivo. Clic per tenerlo attivo
+  (`extra_keep_svc` nel config, log `svc-keep` nel motore); il contatore «servizi da fermare» li sottrae.
+- Help in-app, `MANUAL.md`, `README` aggiornati (nuovo campo `extra_keep_svc`).
+
 ## [0.5.0] — 2027-01-01
 
 - **Immagini di sfondo nei tre pulsanti**: le icone folklore non stanno più come riquadri ma come

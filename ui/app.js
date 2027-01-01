@@ -35,6 +35,10 @@ const I18N = {
     actKill: "Chiudi", actKeep: "Tieni aperto", actBench: "Bench", actReset: "reset",
     clsKill: "Chiudi", clsCond: "Condizionale", clsKeep: "Tieni aperto", clsBench: "Chiudi per Bench", clsManaged: "Gestito", clsNew: "Nuovo",
     svcLabel: "servizi da fermare:", svcLabelBench: "servizi (bench):",
+    svcTitle: "Servizi di Windows da fermare",
+    svcHint: "Clic su un servizio per non fermarlo: resta attivo anche in Kill 'em All (clic di nuovo per rimetterlo).",
+    svcStopTip: "Verrà fermato da Kill 'em All — clic per tenerlo attivo", svcKeptTip: "Tenuto attivo — clic per fermarlo",
+    obDefaultsNote: "Sono già marcati dalle liste integrate: {n} programmi (classe Chiudi) e {m} servizi di Windows vengono spenti da Kill 'em All senza fare nulla. Li trovi in Advanced; i servizi si tolgono uno per uno dal pannello Servizi.",
     resBefore: "Processi prima", resAfter: "Processi dopo", resKilled: "Chiusi", resSvc: "Servizi fermi",
     resFreed: "Memoria liberata", resTime: "Tempo", resFree: "RAM libera prima → dopo",
     dryNote: "DRY-RUN: nessuna azione eseguita",
@@ -119,6 +123,10 @@ const I18N = {
     actKill: "Close", actKeep: "Keep open", actBench: "Bench", actReset: "reset",
     clsKill: "Close", clsCond: "Conditional", clsKeep: "Keep open", clsBench: "Close for Bench", clsManaged: "Managed", clsNew: "New",
     svcLabel: "services to stop:", svcLabelBench: "services (bench):",
+    svcTitle: "Windows services to stop",
+    svcHint: "Click a service to keep it running: it stays active during Kill 'em All too (click again to put it back).",
+    svcStopTip: "Will be stopped by Kill 'em All — click to keep it running", svcKeptTip: "Kept running — click to stop it",
+    obDefaultsNote: "Built-in lists already mark: {n} programs (Close class) and {m} Windows services are stopped by Kill 'em All with no action needed. You find them in Advanced; services can be removed one by one from the Services panel.",
     resBefore: "Processes before", resAfter: "Processes after", resKilled: "Closed", resSvc: "Services stopped",
     resFreed: "Memory freed", resTime: "Time", resFree: "Free RAM before → after",
     dryNote: "DRY-RUN: nothing was executed",
@@ -486,12 +494,31 @@ async function refreshStats() {
   } catch (e) { console.error(e); }
 }
 
+let svcPlan = [];
+
 async function refreshSvcs() {
   try {
     const bench = false;
-    const list = await window.__TAURI__.core.invoke("service_plan", { bench });
-    $("svcCount").textContent = `${tr("svcLabel")} ${list.length}`;
+    svcPlan = await window.__TAURI__.core.invoke("service_plan", { bench }) || [];
+    renderSvcList();
   } catch (e) {}
+}
+
+function svcKeptList() { return (cfg && cfg.extra_keep_svc) || []; }
+function svcIsKept(name) { return svcKeptList().some(x => x.toLowerCase() === name.toLowerCase()); }
+
+function renderSvcList() {
+  const kept = svcPlan.filter(n => svcIsKept(n)).length;
+  const c = $("svcCount");
+  if (c) c.textContent = `${tr("svcLabel")} ${svcPlan.length - kept}`;
+  const el = $("svcList");
+  if (!el) return;
+  el.innerHTML = svcPlan.length
+    ? svcPlan.map(n => {
+        const k = svcIsKept(n);
+        return `<button class="chip svcchip ${k ? "svc-kept" : "svc-stop"}" data-svc="${n}" title="${k ? tr("svcKeptTip") : tr("svcStopTip")}">${n}</button>`;
+      }).join("")
+    : `<span class="muted">—</span>`;
 }
 
 function setView(v) {
@@ -584,7 +611,7 @@ const HELP = {
       <tr><td>Tieni aperto Steam</td><td><b>acceso</b></td><td>non chiude Steam (di default restano anche Steam Web Helper e Ubisoft Connect)</td></tr>
       <tr><td>Chiudi Apollo/Sunshine</td><td>spento</td><td>ferma Apollo/Sunshine e chiude <code>encoderserver</code></td></tr></table>
       <p>I 5 interruttori base compaiono <b>solo se quel software è installato</b> su quel PC (un flag cambiato dal default resta visibile). <b>Chip utente</b>: clic = passa da «Tieni aperto» a «Chiudi» e viceversa, <b>✕</b> = toglie interruttore e regola. <b>+ aggiungi</b>: nome processo (autocompletamento) + Chiudi / Tieni aperto → diventa un chip. Le regole create da Advanced senza promuoverle compaiono come chip <code>Tieni aperto X</code> / <code>Chiudi X</code> con ✕.</p>` },
-    { t: "Advanced — tabella e regole", h: `<p>I 5 interruttori di base, la ricerca, il numero di servizi che verrebbero fermati e la tabella dei processi (Nome, Classe, Proc, MB, Percorso, Regola). La classe si vede nella colonna <b>Classe</b> (passa il mouse sul badge per il suggerimento).</p><table class="helptbl">
+    { t: "Advanced — tabella e regole", h: `<p>Il pannello <b>Azioni rapide</b> (5 interruttori Mjolnir), il pannello <b>Servizi di Windows</b>, la ricerca, il contatore dei servizi e la tabella dei processi (Nome, Classe, Proc, MB, Percorso, Regola). La classe si vede nella colonna <b>Classe</b> (passa il mouse sul badge per il suggerimento).</p><table class="helptbl">
       <tr><th>Classe</th><th>Cosa vuol dire</th></tr>
       <tr><td>Chiudi</td><td>in lista nera o in <code>extra_kill</code>: viene chiuso da Kill 'em All</td></tr>
       <tr><td>Condizionale</td><td>dipende da un'azione rapida: Edge, Overlay NVIDIA, Steam, Apollo/Sunshine. In tabella <b>non</b> compare la parola «Condizionale»: compare lo stato attuale, <b>Tieni aperto</b> o <b>Chiudi</b>, deciso dai chip</td></tr>
@@ -596,6 +623,7 @@ const HELP = {
       <p><b>Colonna Regola</b>: in ogni riga trovi <code>Chiudi</code> (nome in <code>extra_kill</code>), <code>Tieni aperto</code> (in <code>extra_keep</code>), <code>Bench</code> (in <code>extra_bench</code>: si chiude <b>solo</b> con Bench 'em All) e il cerchio <b>↺</b> che toglie ogni regola e torna al default. La regola attiva è evidenziata in oro (Bench in azzurro), il cerchio si accende quando c'è una regola da togliere.</p>
       <p><b>Scansione dei processi</b>: non c'è un pulsante "rescan" separato perché l'inventario si rifà da solo — all'avvio dell'app e <b>ogni volta che apri Advanced</b> (più il pulsante <b>Aggiorna</b>) Einherjar rilegge i processi in esecuzione e li classifica. Se trova processi che non conosce (classe <b>Nuovo</b>) compare un <b>pallino</b> sul tab Advanced e il messaggio in basso «N nuovi programmi sconosciuti — vedi Advanced»; l'onboarding («Ripercorri onboarding») te li ripropone da scegliere.</p>
       <p><b>Caselle Mjolnir</b> (pannello Azioni rapide): il martello è <b>alto</b> quando l'azione è spenta, <b>abbassato</b> (con bagliore) quando è attiva. Passa il mouse su pulsanti, chip, classi e caselle per un suggerimento in una riga.</p>
+      <p><b>Servizi di Windows</b> (pannello Servizi): l'elenco dei servizi accesi che Kill 'em All fermerebbe. Clic su un nome per <b>non</b> fermarlo (resta attivo, salvato in <code>extra_keep_svc</code>); clic di nuovo per rimetterlo. Il contatore «servizi da fermare: N» sottrae quelli tenuti attivi. Nessuna azione preliminare è necessaria: le liste integrate marcano già programmi e servizi.</p>
       <p><b>Ripercorri onboarding</b> riapre la scelta dei programmi in evidenza.</p>` },
     { t: "CLI (lo stesso exe, scriptabile)", h: `<pre>einherjar.exe gaming  [--dry-run] [--json] [--keep-hermes] [--keep-edge]
                       [--kill-steam] [--keep-streaming] [--no-keep-overlay]
@@ -673,7 +701,7 @@ einherjar.exe --version</pre>
       <tr><td>Keep open Steam</td><td><b>on</b></td><td>does not close Steam (by default Steam Web Helper and Ubisoft Connect stay too)</td></tr>
       <tr><td>Close Apollo/Sunshine</td><td>off</td><td>stops Apollo/Sunshine and closes <code>encoderserver</code></td></tr></table>
       <p>The 5 base switches only appear <b>if that software is installed</b> on this PC (a flag changed from its default stays visible). <b>User chips</b>: click toggles Keep open ↔ Close, <b>✕</b> removes switch and rule. <b>+ add</b>: process name (autocomplete) + Close / Keep open → becomes a chip.</p>` },
-    { t: "Advanced — table and rules", h: `<p>The 5 base switches, search, the number of services that would be stopped, and the process table (Name, Class, Count, MB, Path, Rule). The class is in the <b>Class</b> column (hover the badge for a hint).</p>
+    { t: "Advanced — table and rules", h: `<p>The <b>Quick actions</b> panel (5 Mjolnir switches), the <b>Windows services</b> panel, search, the service counter and the process table (Name, Class, Count, MB, Path, Rule). The class is in the <b>Class</b> column (hover the badge for a hint).</p>
       <table class="helptbl">
       <tr><th>Class</th><th>Meaning</th></tr>
       <tr><td>Close</td><td>on the blacklist or in <code>extra_kill</code>: closed by Kill 'em All</td></tr>
@@ -686,6 +714,7 @@ einherjar.exe --version</pre>
       <p><b>Rule column</b>: each row has <code>Close</code> (name into <code>extra_kill</code>), <code>Keep open</code> (into <code>extra_keep</code>), <code>Bench</code> (into <code>extra_bench</code>: closed by Bench 'em All <b>only</b>) and the <b>↺</b> circle that removes any rule and goes back to default. The active rule is highlighted in gold (Bench in light blue); the circle lights up when there is a rule to remove.</p>
       <p><b>Process scan</b>: there is no separate "rescan" button because the inventory refreshes itself — on app start and <b>every time you open Advanced</b> (plus the <b>Refresh</b> button) Einherjar re-reads the running processes and classifies them. Unknown processes (<b>New</b> class) put a <b>dot</b> on the Advanced tab and the message «N unknown new programs — see Advanced» at the bottom; «Re-run onboarding» offers them again.</p>
       <p><b>Mjolnir checkboxes</b> (Quick actions panel): the hammer is <b>up</b> when the action is off, <b>slammed down</b> (with a glow) when it is on. Hover buttons, chips, classes and checkboxes for a one-line hint.</p>
+      <p><b>Windows services</b> (Services panel): the running services Kill 'em All would stop. Click a name to <b>keep</b> it running (saved in <code>extra_keep_svc</code>); click again to put it back. The counter «services to stop: N» excludes the kept ones. No preliminary work is needed: the built-in lists already mark programs and services.</p>
       <p><b>Re-run onboarding</b> reopens the highlighted-programs chooser.</p>` },
     { t: "CLI (same exe)", h: `<pre>einherjar.exe gaming  [--dry-run] [--json] [--keep-hermes] [--keep-edge]
                       [--kill-steam] [--keep-streaming] [--no-keep-overlay]
@@ -803,6 +832,7 @@ function obRender() {
           <button id="obSave" class="btn primary">${tr("obConfirm")}</button>
         </div>
         <p class="ob-note">${tr("obSkipNote")}</p>
+        <p class="ob-note">${obDefaultsText()}</p>
       </div>`;
     decorateChecks(box);
     $("obSkip").addEventListener("click", finishOnboard);
@@ -819,6 +849,13 @@ function obRender() {
     });
   };
   if (rows && rows.length) build(); else refreshRows().then(build);
+}
+
+function obDefaultsText() {
+  const n = (rows || []).filter(r => r.class === "kill").length;
+  const kept = svcPlan.filter(x => svcIsKept(x)).length;
+  const m = Math.max(0, svcPlan.length - kept);
+  return tr("obDefaultsNote").replace("{n}", n).replace("{m}", m);
 }
 
 function finishOnboard(picked) {
@@ -995,7 +1032,7 @@ async function boot() {
   try { cfg = await window.__TAURI__.core.invoke("get_config");
     normalizeChips(); } catch (e) { cfg = null; }
   if (!cfg) cfg = { lang: "it", flags: { keep_overlay: true, keep_hermes: false, keep_edge: false, kill_steam: false, keep_streaming: false }, extra_kill: [], extra_keep: [], extra_bench: [], chips: [], onboarded: true };
-  cfg.extra_kill = cfg.extra_kill || []; cfg.extra_keep = cfg.extra_keep || []; cfg.extra_bench = cfg.extra_bench || []; cfg.chips = cfg.chips || [];
+  cfg.extra_kill = cfg.extra_kill || []; cfg.extra_keep = cfg.extra_keep || []; cfg.extra_bench = cfg.extra_bench || []; cfg.extra_keep_svc = cfg.extra_keep_svc || []; cfg.chips = cfg.chips || [];
   lang = cfg.lang || "it";
   applyLang();
   await refreshStats();
@@ -1034,6 +1071,17 @@ async function boot() {
   $("flagChips").addEventListener("click", (e) => {
     const b = e.target.closest("button.chipbtn, button.chipx");
     if (b && !b.closest("#chipForm")) toggleChip(b);
+  });
+
+  $("svcList").addEventListener("click", async (e) => {
+    const b = e.target.closest("button[data-svc]");
+    if (!b) return;
+    const name = b.dataset.svc;
+    cfg.extra_keep_svc = cfg.extra_keep_svc || [];
+    if (svcIsKept(name)) cfg.extra_keep_svc = cfg.extra_keep_svc.filter(x => x.toLowerCase() !== name.toLowerCase());
+    else cfg.extra_keep_svc.push(name);
+    await saveCfg();
+    refreshSvcs();
   });
 
   document.querySelectorAll("#fOverlay,#fHermes,#fEdge,#fSteam,#fStream").forEach(el => {

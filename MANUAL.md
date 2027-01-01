@@ -51,6 +51,15 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
 | Percorso | exe del processo |
 | Regola | quattro comandi per riga: `Chiudi` → nome in `extra_kill`; `Tieni aperto` → in `extra_keep`; `Bench` → in `extra_bench` (si chiude **solo** in Bench 'em All, evidenziato in azzurro); cerchio `↺` = reset (toglie la regola, torna al default). La regola attiva è in oro; il cerchio `↺` si accende quando una regola c'è |
 
+### Servizi di Windows (pannello in Advanced)
+
+L'elenco dei servizi accesi che Kill 'em All fermerebbe (dalla lista integrata `STOP_SERVICES` + `STOP_SERVICES_EXTRA`, più `BENCH_SERVICES` in Bench). Ogni servizio è un chip:
+
+- **rosso** = verrà fermato;
+- **grigio** = tenuto attivo (`extra_keep_svc` nel config): il motore lo salta con log `svc-keep` e il contatore «servizi da fermare» lo sottrae.
+
+Clic = passa da fermato a tenuto attivo e viceversa. Nessun lavoro preliminare: le liste integrate marcano già programmi e servizi al primo avvio.
+
 #### Le classi (chip della colonna Classe)
 
 | Classe | Cosa vuol dire |
@@ -122,6 +131,7 @@ Percorso: `%APPDATA%\Einherjar\config.json` (creato al primo avvio; i campi manc
   "extra_kill": ["obs64", "spotify"],
   "extra_keep": ["notepad"],
   "extra_bench": ["lightroom"],
+  "extra_keep_svc": ["Spooler"],
   "chips": [
     { "name": "obs64", "action": "kill" },
     { "name": "notepad", "action": "keep" }
@@ -141,6 +151,7 @@ Percorso: `%APPDATA%\Einherjar\config.json` (creato al primo avvio; i campi manc
 | `extra_kill` | string[] | `[]` | nomi di processo da chiudere sempre (classe `chiudi`) |
 | `extra_keep` | string[] | `[]` | nomi da non toccare **mai** (ha la precedenza su `extra_kill` e sulla lista nera) |
 | `extra_bench` | string[] | `[]` | nomi marcati **Bench**: chiusi **solo** da Bench 'em All, ignorati da Kill 'em All; riavviati dal Ripristino |
+| `extra_keep_svc` | string[] | `[]` | servizi Windows da **non** fermare (restano attivi in Kill 'em All) |
 | `chips` | `{name, action}[]` | `[]` | interruttori in evidenza in Easy: `Tieni aperto` se il nome è in `extra_keep`, `Chiudi` se è in `extra_kill` (`action` rispecchia lo stato) |
 | `onboarded` | bool | `false` | `false` → l'onboarding ricompare al prossimo avvio |
 
