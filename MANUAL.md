@@ -67,6 +67,19 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
 - Comandi di diagnostica: `einherjar.exe ps [testo]` (processi con sessione/PID), `einherjar.exe svc table`
   (JSON della tabella servizi), `einherjar.exe audit --json`.
 
+### Regole di sicurezza attive (dalla 0.10.1)
+
+- **Processi intoccabili**: `NEVER_KILL` + `DENY_NAMES` sono controllati prima di ogni regola (anche `extra_kill`, anche in
+  Bench). `extra_keep` vince sempre (anche in Bench). `sanitize_config()` ripulisce nomi protetti, doppioni e chip incoerenti.
+- **Servizi protetti**: nome esatto o pattern con `*` (`aqua*`, `nvcontainer*`, `nvdisplay*`, `tailscale*`), non piu'
+  confronto per sottostringa. `SensorService`, `SensorDataService`, `SensrSvc` sono fermati come previsto dal preset.
+- **Avvio di eseguibili**: percorsi di sistema da `GetSystemDirectoryW` (wsl, wscript, curl, powershell); Docker solo da
+  `%ProgramFiles%\Docker\Docker\Docker Desktop.exe`. Il ripristino delle app con privilegi elevati usa il token di
+  explorer.exe (`CreateProcessWithTokenW`), non piu' un `.cmd` in `%TEMP%`.
+- **Link aperti**: `open_url` accetta solo `https://github.com/kiwivda/einherjar…` e usa `ShellExecuteW`.
+- **Aggiornamenti**: si riscarica sempre l'exe (nessuna cache riusata), URL solo github.com; firma minisign in arrivo (0.11).
+- **Azioni rapide nuove**: «Chiudi Docker Desktop» e «Spegni WSL» (default accesi).
+
 ### Advanced: due linguette — Programmi e Servizi
 
 In cima alla scheda Advanced ci sono due linguette:

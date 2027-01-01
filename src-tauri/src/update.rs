@@ -22,7 +22,8 @@ pub struct UpdateInfo {
 }
 
 pub fn current_version() -> String {
-    // override solo per test: EINHERJAR_TEST_CURRENT=0.2.0
+    // override di test solo nelle build di debug
+    #[cfg(debug_assertions)]
     if let Ok(v) = std::env::var("EINHERJAR_TEST_CURRENT") {
         if !v.trim().is_empty() {
             return v.trim().to_string();
@@ -40,7 +41,7 @@ fn hide(c: &mut Command) {
 }
 
 fn curl(args: &[String]) -> Result<Vec<u8>, String> {
-    let mut c = Command::new("curl.exe");
+    let mut c = Command::new(crate::sys::sys_file("curl.exe"));
     c.args(["-fsSL", "--max-time", "25", "-A", "Einherjar-Update/1.0"]);
     c.args(args);
     hide(&mut c);
@@ -125,14 +126,14 @@ pub fn download(info: &UpdateInfo) -> Result<PathBuf, String> {
     if info.latest.is_empty() {
         return Err("versione non nota: controlla prima gli aggiornamenti".into());
     }
+    if !info.url.starts_with("https://github.com/") && !info.url.starts_with("https://objects.githubusercontent.com/") && !info.url.starts_with("https://release-assets.githubusercontent.com/") {
+        return Err("URL di download non previsto".into());
+    }
     let dir = updates_dir();
     fs::create_dir_all(&dir).map_err(|e| format!("cartella aggiornamenti: {}", e))?;
     let dest = dir.join(format!("einherjar-{}.exe", info.latest));
-    if let Ok(md) = fs::metadata(&dest) {
-        if md.len() > 400_000 {
-            return Ok(dest);
-        }
-    }
+    // un file gia' presente in cache non si riusa: si riscarica e si verifica sempre
+    let _ = fs::remove_file(&dest);
     let part = dir.join(format!("einherjar-{}.part", info.latest));
     let _ = fs::remove_file(&part);
     curl(&["-o".into(), part.to_string_lossy().to_string(), "--max-time".into(), "300".into(), info.url.clone()])
@@ -193,7 +194,7 @@ Remove-Item -LiteralPath $PSCommandPath -Force -ErrorAction SilentlyContinue\r\n
         log = ps_quote(&log.to_string_lossy()),
     );
     fs::write(&script, format!("\u{feff}{}", ps)).map_err(|e| format!("script aggiornamento: {}", e))?;
-    let mut c = Command::new("powershell.exe");
+    let mut c = Command::new(crate::sys::powershell_exe());
     c.args([
         "-NoProfile",
         "-WindowStyle",

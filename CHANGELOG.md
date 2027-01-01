@@ -2,6 +2,35 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.10.1] — 2027-01-01
+
+Hardening dopo la revisione di sicurezza di v0.10.0.
+- **Denylist inviolabile**: `is_denied()` controlla prima di tutto `NEVER_KILL` (system, registry, smss, csrss, wininit,
+  winlogon, services, lsass, lsaiso, lsm, dwm, svchost, fontdrvhost, sihost, einherjar) e `DENY_NAMES`: `extra_kill` non
+  puo' piu' scavalcarle. `extra_keep` vince sempre, anche su Bench. `sanitize_config()` ripulisce la config (nomi
+  normalizzati, niente doppioni, niente protetti in `extra_kill`/`extra_bench`, chip coerenti) e viene applicata in
+  `load_config`/`set_config`.
+- **`open_url`**: niente piu' `cmd /C start`; validazione stretta (solo `https://github.com/kiwivda/einherjar…`,
+  niente credenziali/porte/backslash/`..`/query, frammenti sicuri) e apertura con `ShellExecuteW`.
+- **Percorsi assoluti**: `wsl.exe`, `wscript.exe`, `curl.exe`, `powershell.exe` lanciati da System32 (via
+  `GetSystemDirectoryW`); Docker Desktop solo da `%ProgramFiles%\Docker\Docker\Docker Desktop.exe` (mai dallo snapshot).
+- **Ripristino app senza `.cmd` nel temp**: con privilegi elevati si usa il token di explorer.exe
+  (`CreateProcessWithTokenW`), fallback a explorer/.cmd in `%LOCALAPPDATA%\Einherjar\run`; i servizi da riavviare
+  devono appartenere alle liste; lo script gateway parte via `wscript.exe` assoluto.
+- **Update**: la cache in `%LOCALAPPDATA%\Einherjar\updates` non viene piu' riusata (si riscarica sempre), URL di
+  download ammessi solo da github.com/githubusercontent, override `EINHERJAR_TEST_CURRENT` solo in build di debug.
+- **CSP Tauri** attiva (`default-src 'self'`, niente eval, ipc consentito) e `escHtml` su ogni valore dinamico in UI.
+- **Pulizia regole**: `PROTECT_SERVICE` ora confronta nomi esatti o pattern con `*` (via il `contains`): il preset
+  `SensorService/SensorDataService/SensrSvc` e `TermService…` tornano efficaci; `msedgewebview2` non e' piu' chiuso
+  (lo usano Teams/Telegram/widget) e in Advanced risulta "tieni aperto"; la fase Hermes gira solo se Hermes c'e' e
+  chiude solo il suo albero (niente piu' `uv`/`uvx`/`mcp-for-blender` generici).
+- **Nuove Azioni rapide**: «Chiudi Docker Desktop» (`kill_docker`) e «Spegni WSL» (`kill_wsl`), default accesi come
+  prima; chip in Easy e caselle in Advanced.
+- **CLI**: i flag partono da `cfg.flags` (non piu' `Flags::default()`), argomenti sconosciuti rifiutati con uscita 2
+  (un `--dryrun` non esegue piu' nulla), nuovi `--keep-docker/--kill-docker/--keep-wsl/--kill-wsl`.
+- **CI**: step `cargo test --release` prima della build, `permissions: contents: read`.
+- **Test unitari** (`cargo test`): denylist, keep>bench, sanitize, URL ammessi/rifiutati, servizi protetti.
+
 ## [0.10.0] — 2027-01-01
 
 - **Risolto: Apollo/Sunshine non si chiudeva.** I processi `sunshine.exe`/`sunshinesvc.exe` appartengono a SYSTEM:

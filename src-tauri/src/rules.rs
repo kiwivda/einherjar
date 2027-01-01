@@ -125,7 +125,6 @@ pub const KILL_APPS: &[&str] = &[
     "upsms",
     "lgcalibrationschedulerhelper",
     "displaycal-apply-profiles",
-    "msedgewebview2",
     "copilot",
     "appactions",
     "snippingtool",
@@ -302,7 +301,8 @@ pub const PROTECT_SERVICE: &[&str] = &[
     "wscsvc",
     "eventlog",
     "rpc",
-    "dcom",
+    "rpcss",
+    "dcomlaunch",
     "winmgmt",
     "schedule",
     "dnscache",
@@ -314,23 +314,23 @@ pub const PROTECT_SERVICE: &[&str] = &[
     "plugplay",
     "power",
     "themes",
-    "useremanager",
+    "usermanager",
     "coremessaging",
     "staterepository",
     "cryptsvc",
     "netprofm",
     "nsi",
-    "sens",
     "iphlpsvc",
-    "tailscale",
-    "aqua",
-    "nvcontainer",
-    "nvdisplay",
+    "tailscale*",
+    "aqua*",
+    "nvcontainer*",
+    "nvdisplay*",
     "wslservice",
     "trustedinstaller",
 ];
 pub fn service_protected(name_lower: &str) -> bool {
-    PROTECT_SERVICE.iter().any(|p| name_lower.contains(p))
+    // nome esatto, oppure pattern con '*' (es. "aqua*"): niente piu' confronti per sottostringa
+    PROTECT_SERVICE.iter().any(|p| like(name_lower, p))
 }
 
 pub fn like(text: &str, pattern: &str) -> bool {
@@ -353,4 +353,29 @@ pub fn like(text: &str, pattern: &str) -> bool {
         }
     }
     true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn servizi_protetti_nomi_esatti() {
+        assert!(service_protected("windefend"));
+        assert!(service_protected("rpcss"));
+        // il preset sensori non deve essere bloccato dalla parola "sens"
+        assert!(!service_protected("sensorservice"));
+        assert!(!service_protected("sensordataservice"));
+        assert!(!service_protected("sensrsvc"));
+        // i pattern con * continuano a proteggere le famiglie
+        assert!(service_protected("aquacomputerservice"));
+        assert!(service_protected("nvcontainerlocalsystem"));
+        assert!(service_protected("tailscaleservice"));
+        assert!(!service_protected("spooler"));
+    }
+
+    #[test]
+    fn msedgewebview2_non_piu_in_kill() {
+        assert!(!KILL_APPS.contains(&"msedgewebview2"));
+    }
 }

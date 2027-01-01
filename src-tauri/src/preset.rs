@@ -73,3 +73,25 @@ pub const SAFE_SERVICES: &[&str] = &[
     "WpnUserSvc*",                // push notifications per utente
     "BcastDVRUserService*",       // Game DVR / registrazione in background per utente
 ];
+
+/// Processi che non si toccano MAI: nemmeno con extra_kill, nemmeno in Bench, nemmeno da config.
+/// Controllati prima di ogni altra regola in `is_denied()`.
+pub const NEVER_KILL: &[&str] = &[
+    "system",
+    "registry",
+    "memory compression",
+    "smss",
+    "csrss",
+    "wininit",
+    "winlogon",
+    "services",
+    "lsass",
+    "lsaiso",
+    "lsm",
+    "dwm",
+    "svchost",
+    "fontdrvhost",
+    "sihost",
+    "einherjar",
+];
+

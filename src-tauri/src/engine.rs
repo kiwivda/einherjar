@@ -4,7 +4,7 @@ use crate::sys;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 pub const DATA_DIR_NAME: &str = "Einherjar";
@@ -35,10 +35,22 @@ pub struct Flags {
     pub keep_edge: bool,
     pub kill_steam: bool,
     pub keep_streaming: bool,
+    /// Chiudi Docker Desktop in Gaming/Bench (default: si')
+    pub kill_docker: bool,
+    /// Spegni WSL in Gaming/Bench (default: si')
+    pub kill_wsl: bool,
 }
 impl Default for Flags {
     fn default() -> Self {
-        Self { keep_overlay: true, keep_hermes: false, keep_edge: false, kill_steam: false, keep_streaming: false }
+        Self {
+            keep_overlay: true,
+            keep_hermes: false,
+            keep_edge: false,
+            kill_steam: false,
+            keep_streaming: false,
+            kill_docker: true,
+            kill_wsl: true,
+        }
     }
 }
 
@@ -81,7 +93,18 @@ pub fn config_path() -> PathBuf {
 }
 pub fn load_config() -> Config {
     match fs::read_to_string(config_path()) {
-        Ok(txt) => serde_json::from_str::<Config>(&txt).unwrap_or_default(),
+        Ok(txt) => match serde_json::from_str::<Config>(&txt) {
+            Ok(mut c) => {
+                sanitize_config(&mut c);
+                c
+            }
+            Err(_) => {
+                // config illeggibile: conserva una copia e riparti dai default (avvisato nel log del run)
+                let p = config_path();
+                let _ = fs::copy(&p, p.with_extension("json.corrupt"));
+                Config::default()
+            }
+        },
         Err(_) => Config::default(),
     }
 }
@@ -194,6 +217,12 @@ pub fn stats(procs: usize) -> Stats {
 }
 
 
+/// Percorso di installazione di Docker Desktop (solo da Program Files, mai dallo snapshot).
+pub fn docker_exe() -> String {
+    let pf = std::env::var("ProgramFiles").unwrap_or_else(|_| "C:\\Program Files".into());
+    format!("{}\\Docker\\Docker\\Docker Desktop.exe", pf)
+}
+
 /// Quali dei 5 interruttori hanno senso su questo PC (software installato/rilevato).
 /// Usato dalla UI per mostrare solo i chip pertinenti; l'utente puo' comunque
 /// avere un flag visibile se l'ha cambiato dal default.
@@ -212,6 +241,12 @@ pub fn flag_presence() -> Vec<String> {
     }
     if has_file(format!("{pf86}\\Steam\\steam.exe")) || has_file(format!("{pf}\\Steam\\steam.exe")) {
         out.push("kill_steam".into());
+    }
+    if has_file(docker_exe()) {
+        out.push("kill_docker".into());
+    }
+    if Path::new(&sys::sys_file("wsl.exe")).exists() {
+        out.push("kill_wsl".into());
     }
     if has_file(format!("{pf}\\NVIDIA Corporation\\NVIDIA App\\CEF\\NVIDIA Overlay.exe"))
         || has_file(format!("{pf}\\NVIDIA Corporation\\NVIDIA Overlay\\CEF\\NVIDIA Overlay.exe"))
@@ -256,6 +291,70 @@ pub fn stop_service_patterns() -> Vec<&'static str> {
     p
 }
 
+/// Nome di servizio previsto dalle liste (stop motore + preset + stream + bench).
+pub fn is_known_service_name(name: &str) -> bool {
+    is_stream_service(name)
+        || stop_service_patterns().iter().any(|p| rules::like(name, p))
+        || rules::BENCH_SERVICES.iter().any(|x| x.eq_ignore_ascii_case(name))
+}
+
+/// Pulizia minima della configurazione: nomi normalizzati, niente doppioni, niente processi protetti
+/// in extra_kill/extra_bench. Restituisce i nomi scartati (per il log/avviso).
+pub fn sanitize_config(cfg: &mut Config) -> Vec<String> {
+    let mut rejected: Vec<String> = Vec::new();
+    let clean = |list: &[String], rejected: &mut Vec<String>| -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for raw in list {
+            let n = norm(raw);
+            if n.is_empty() || n.len() > 100 || n.chars().any(|c| c.is_control()) {
+                rejected.push(raw.clone());
+                continue;
+            }
+            if crate::preset::NEVER_KILL.contains(&n.as_str()) || rules::DENY_NAMES.contains(&n.as_str()) {
+                rejected.push(n);
+                continue;
+            }
+            if !out.contains(&n) {
+                out.push(n);
+            }
+        }
+        out
+    };
+    let mut rejected2: Vec<String> = Vec::new();
+    cfg.extra_kill = clean(&cfg.extra_kill, &mut rejected);
+    cfg.extra_bench = clean(&cfg.extra_bench, &mut rejected2);
+    rejected.extend(rejected2);
+    let mut keep: Vec<String> = Vec::new();
+    for raw in cfg.extra_keep.iter() {
+        let n = norm(raw);
+        if !n.is_empty() && n.len() <= 100 && !keep.contains(&n) {
+            keep.push(n);
+        }
+    }
+    cfg.extra_keep = keep;
+    let mut bench_clean: Vec<String> = Vec::new();
+    for raw in cfg.extra_bench.iter() {
+        if !cfg.extra_keep.contains(raw) && !bench_clean.contains(raw) {
+            bench_clean.push(raw.clone());
+        }
+    }
+    cfg.extra_bench = bench_clean;
+    // extra_keep e extra_bench non possono contenere lo stesso nome: vince keep
+    cfg.extra_kill.retain(|k| !cfg.extra_keep.contains(k));
+    cfg.extra_bench.retain(|b| !cfg.extra_keep.contains(b));
+    // chip: azione valida e nome presente in almeno una lista
+    let kill = cfg.extra_kill.clone();
+    let keep = cfg.extra_keep.clone();
+    cfg.chips.retain(|c| {
+        let act = if c.action == "keep" { "keep" } else { "kill" };
+        let n = norm(&c.name);
+        (act == "keep" && keep.contains(&n)) || (act == "kill" && kill.contains(&n))
+    });
+    cfg.chips.sort_by(|a, b| a.name.cmp(&b.name));
+    cfg.chips.dedup_by(|a, b| a.name.eq_ignore_ascii_case(&b.name));
+    rejected
+}
+
 /// Servizio dell'host di streaming (Apollo/Sunshine): fermato solo se keep_streaming = false.
 pub fn is_stream_service(name: &str) -> bool {
     name.eq_ignore_ascii_case("ApolloService") || name.eq_ignore_ascii_case("sunshine")
@@ -280,16 +379,23 @@ pub fn is_bench_name(name: &str, cfg: &Config) -> bool {
 }
 
 pub fn is_denied(name: &str, cfg: &Config, bench: bool) -> bool {
-    if bench && is_bench_name(name, cfg) {
-        return false;
+    // 1) MAI: processi di sistema e critici non sono derogabili da nessuna regola ne' modalita'
+    if crate::preset::NEVER_KILL.contains(&name) || rules::DENY_NAMES.contains(&name) {
+        return true;
     }
+    // 2) "Tieni aperto" vince sempre, anche in Bench
     if cfg.extra_keep.iter().any(|x| x == name) {
         return true;
     }
+    // 3) marcato Bench: chiudibile solo in Bench (se non e' protetto)
+    if bench && is_bench_name(name, cfg) {
+        return false;
+    }
+    // 4) regola utente esplicita per un nome non protetto
     if cfg.extra_kill.iter().any(|x| x == name) {
         return false;
     }
-    rules::DENY_NAMES.contains(&name)
+    false
 }
 
 
@@ -350,6 +456,7 @@ pub fn class_of(name: &str, flags: &Flags, cfg: &Config) -> String {
     const KNOWN: &[&str] = &[
         "hermes", "runtimebroker", "taskmgr", "svchost", "powershell", "cmd", "conhost", "explorer", "dwm",
         "steamwebhelper", "uplaywebcore", "upc", "ubisoftconnect", "steam", "discord",
+        "msedgewebview2",
     ];
     if KNOWN.contains(&name) {
         return "keep".into();
@@ -708,6 +815,10 @@ impl<'a> Runner<'a> {
 
     // ---------------- fasi ----------------
     fn phase_docker(&mut self) {
+        if !self.flags.kill_docker {
+            self.log.push(serde_json::json!({"t":"docker","skip":"flag"}));
+            return;
+        }
         let snap = snapshot();
         let running = snap.iter().any(|p| p.name == "docker desktop" || p.name == "com.docker.backend");
         self.log.push(serde_json::json!({"t":"docker","was":running}));
@@ -717,12 +828,13 @@ impl<'a> Runner<'a> {
         self.say("[1/6] Docker Desktop: chiusura pulita...", "docker", 2);
         self.state.docker = true;
         if !self.dry_run {
-            let exe = snap
-                .iter()
-                .find(|p| p.name == "docker desktop" && !p.exe.is_empty())
-                .map(|p| p.exe.clone())
-                .unwrap_or_else(|| "C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe".into());
-            sys::run_hidden(&exe, &["--quit"]);
+            // solo il percorso di installazione: mai eseguire un exe arbitrario che si chiama "Docker Desktop"
+            let exe = docker_exe();
+            if Path::new(&exe).exists() {
+                sys::run_hidden(&exe, &["--quit"]);
+            } else {
+                self.log.push(serde_json::json!({"t":"docker","skip":"exe-not-found"}));
+            }
             let mut sec = 0;
             while sec < 25 {
                 let alive = snapshot().iter().any(|p| p.name == "com.docker.backend");
@@ -753,6 +865,10 @@ impl<'a> Runner<'a> {
     }
 
     fn phase_wsl(&mut self) {
+        if !self.flags.kill_wsl {
+            self.log.push(serde_json::json!({"t":"wsl","skip":"flag"}));
+            return;
+        }
         let snap = snapshot();
         let any = snap.iter().any(|p| matches!(p.name.as_str(), "vmmemwsl" | "wslhost" | "wslrelay" | "msrdc" | "wsl"));
         self.log.push(serde_json::json!({"t":"wsl","was":any}));
@@ -764,7 +880,7 @@ impl<'a> Runner<'a> {
         let vm_mb: f64 = snap.iter().filter(|p| p.name.starts_with("vmmem")).map(|p| p.mem_mb).sum();
         self.log.push(serde_json::json!({"t":"wsl","was":true,"vmmemMB":vm_mb.round()}));
         if !self.dry_run {
-            sys::run_hidden("wsl.exe", &["--shutdown"]);
+            sys::run_hidden(&sys::sys_file("wsl.exe"), &["--shutdown"]);
             let mut sec = 0;
             while sec < 12 {
                 let alive = snapshot().iter().any(|p| p.name.starts_with("vmmem"));
@@ -786,13 +902,18 @@ impl<'a> Runner<'a> {
             self.log.push(serde_json::json!({"t":"hermes","killed":false,"reason":"flag"}));
             return;
         }
-        self.say("[3/6] Hermes (desktop + MCP + gateway): chiusura...", "hermes", 48);
         let snap = snapshot();
         let mut roots: Vec<ProcInfo> = snap
             .iter()
             .filter(|p| p.name == "hermes" || (p.cmd.contains("hermes_cli.main gateway")))
             .cloned()
             .collect();
+        let hermes_dir = PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default()).join("hermes\\hermes-agent");
+        if roots.is_empty() && !hermes_dir.exists() {
+            self.log.push(serde_json::json!({"t":"hermes","killed":false,"reason":"absent"}));
+            return;
+        }
+        self.say("[3/6] Hermes (desktop + MCP + gateway): chiusura...", "hermes", 48);
         let mut desktop = String::new();
         let mut gateway = false;
         for r in &roots {
@@ -819,10 +940,9 @@ impl<'a> Runner<'a> {
             }
         }
         let snap2 = snapshot();
+        let hd = hermes_dir.to_string_lossy().to_lowercase();
         for p in snap2.iter().filter(|p| {
-            p.exe.to_lowercase().contains("\\appdata\\local\\hermes\\")
-                || p.cmd.to_lowercase().contains("youtube-mcp")
-                || matches!(p.name.as_str(), "uv" | "uvx" | "mcp-for-blender")
+            p.exe.to_lowercase().contains(&hd) || p.cmd.to_lowercase().contains("hermes") || p.cmd.to_lowercase().contains("youtube-mcp")
         }) {
             self.kill(p, "force");
         }
@@ -1116,6 +1236,11 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> RestoreOutcome {
             elapsed: t0.elapsed().as_secs(),
             line: None,
         });
+        if !is_known_service_name(name) {
+            log.push(serde_json::json!({"t":"svc","name":name,"action":"start","ok":false,"reason":"not-in-lists"}));
+            out.services_warn.push(format!("{} (non previsto dalle liste)", name));
+            continue;
+        }
         let state = sys::service_state(name);
         if state == 4 {
             continue;
@@ -1178,11 +1303,11 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> RestoreOutcome {
     }
     // docker
     if st.docker {
-        let exe = "C:\\Program Files\\Docker\\Docker\\Docker Desktop.exe";
-        if std::path::Path::new(exe).exists() {
+        let exe = docker_exe();
+        if std::path::Path::new(&exe).exists() {
             out.docker = true;
             if !dry_run {
-                sys::launch_unelevated(exe, "");
+                sys::launch_unelevated(&exe, "");
             }
         }
     }
@@ -1198,11 +1323,8 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> RestoreOutcome {
         if !gw_up && vbs.exists() {
             out.hermes.push("gateway".into());
             if !dry_run {
-                if sys::is_admin() {
-                    sys::launch_unelevated(&vbs.to_string_lossy(), "");
-                } else {
-                    sys::run_hidden("wscript.exe", &[&vbs.to_string_lossy()]);
-                }
+                // wscript ha bisogno di un argomento (lo script): percorso assoluto, niente shell
+                sys::launch_unelevated(&sys::sys_file("wscript.exe"), &format!("\"{}\"", vbs.to_string_lossy()));
                 std::thread::sleep(Duration::from_secs(3));
             }
         }
@@ -1252,4 +1374,59 @@ pub fn latest_run_log() -> Option<PathBuf> {
         }
     }
     best.map(|(_, p)| p)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn cfg() -> Config {
+        Config::default()
+    }
+
+    #[test]
+    fn denylist_non_si_scavalca() {
+        for name in ["lsass", "csrss", "winlogon", "services", "smss", "svchost", "dwm", "einherjar", "system"] {
+            let mut c = cfg();
+            c.extra_kill.push(name.to_string());
+            assert!(is_denied(name, &c, false), "{} non deve poter essere chiuso", name);
+            assert!(is_denied(name, &c, true), "{} non deve poter essere chiuso nemmeno in bench", name);
+        }
+    }
+
+    #[test]
+    fn extra_keep_vince_su_bench() {
+        let mut c = cfg();
+        c.extra_keep.push("hwinfo64".to_string());
+        assert!(is_denied("hwinfo64", &c, false));
+        assert!(is_denied("hwinfo64", &c, true), "Tieni aperto deve vincere anche in Bench");
+    }
+
+    #[test]
+    fn regola_utente_normale() {
+        let mut c = cfg();
+        c.extra_kill.push("obs64".to_string());
+        assert!(!is_denied("obs64", &c, false));
+        let mut c2 = cfg();
+        c2.extra_keep.push("obs64".to_string());
+        assert!(is_denied("obs64", &c2, false));
+    }
+
+    #[test]
+    fn sanitize_toglie_protetti_e_doppioni() {
+        let mut c = cfg();
+        c.extra_kill = vec!["LSASS".into(), "obs64.exe".into(), "obs64".into(), "  ".into(), "".into()];
+        c.extra_keep = vec!["obs64".into()];
+        c.chips = vec![
+            Chip { name: "obs64".into(), action: "kill".into() },
+            Chip { name: "obs64".into(), action: "keep".into() },
+            Chip { name: "lsass".into(), action: "kill".into() },
+        ];
+        let rej = sanitize_config(&mut c);
+        assert!(rej.iter().any(|x| x == "lsass"));
+        assert!(c.extra_kill.is_empty());
+        assert_eq!(c.extra_keep, vec!["obs64".to_string()]);
+        assert_eq!(c.chips.len(), 1);
+        assert_eq!(c.chips[0].action, "keep");
+    }
 }

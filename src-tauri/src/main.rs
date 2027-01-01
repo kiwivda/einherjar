@@ -68,6 +68,7 @@ fn get_config() -> Config {
 fn set_config(cfg: Config) -> Config {
     let mut c = cfg;
     c.lang = if c.lang.to_lowercase().starts_with("en") { "en".into() } else { "it".into() };
+    engine::sanitize_config(&mut c);
     engine::save_config(&c);
     c
 }
@@ -173,19 +174,45 @@ fn exit_now() -> bool {
     true
 }
 
-#[tauri::command]
-fn open_url(url: String) -> bool {
-    if !url.starts_with("https://github.com/kiwivda/einherjar") {
+/// Validazione stretta degli URL che l'app puo' aprire: solo github.com, repo kiwivda/einherjar.
+pub fn is_allowed_url(url: &str) -> bool {
+    if url.len() > 300 || url.chars().any(|c| c.is_control() || c.is_whitespace()) {
         return false;
     }
-    let mut c = std::process::Command::new("cmd");
-    c.args(["/C", "start", "", &url]);
-    #[cfg(windows)]
-    {
-        use std::os::windows::process::CommandExt;
-        c.creation_flags(0x0800_0000);
+    let rest = match url.strip_prefix("https://") {
+        Some(r) => r,
+        None => return false,
+    };
+    let (authority, path) = match rest.find('/') {
+        Some(i) => (&rest[..i], &rest[i..]),
+        None => (rest, ""),
+    };
+    // niente credenziali, porte o host artefatti
+    if authority != "github.com" {
+        return false;
     }
-    c.spawn().is_ok()
+    if path.contains("..") || path.contains('@') || path.contains('\\') || path.contains('?') {
+        return false;
+    }
+    // frammento ammesso solo con caratteri sicuri (#readme, #install)
+    let base = match path.split_once('#') {
+        Some((b, frag)) => {
+            if frag.is_empty() || !frag.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+                return false;
+            }
+            b
+        }
+        None => path,
+    };
+    base == "/kiwivda/einherjar" || base.starts_with("/kiwivda/einherjar/") || base == "/kiwivda/einherjar.git"
+}
+
+#[tauri::command]
+fn open_url(url: String) -> bool {
+    if !is_allowed_url(&url) {
+        return false;
+    }
+    sys::open_url_shell(&url)
 }
 
 // ---------------------------------------------------------------------------
@@ -213,8 +240,24 @@ fn con_print(s: &str) {
     print!("{}", s);
 }
 
-fn cli_flags(args: &[String]) -> Flags {
-    let mut f = Flags::default();
+const CLI_RUN_ARGS: &[&str] = &[
+    "--dry-run",
+    "--json",
+    "--keep-hermes",
+    "--no-keep-overlay",
+    "--kill-overlay",
+    "--keep-edge",
+    "--kill-steam",
+    "--keep-streaming",
+    "--keep-docker",
+    "--kill-docker",
+    "--keep-wsl",
+    "--kill-wsl",
+];
+
+/// Flag effettivi: parte da quelli salvati nella configurazione e applica gli override da riga.
+fn cli_flags(base: &Flags, args: &[String]) -> Flags {
+    let mut f = base.clone();
     if args.iter().any(|a| a == "--keep-hermes") {
         f.keep_hermes = true;
     }
@@ -230,14 +273,31 @@ fn cli_flags(args: &[String]) -> Flags {
     if args.iter().any(|a| a == "--keep-streaming") {
         f.keep_streaming = true;
     }
+    if args.iter().any(|a| a == "--keep-docker") {
+        f.kill_docker = false;
+    }
+    if args.iter().any(|a| a == "--kill-docker") {
+        f.kill_docker = true;
+    }
+    if args.iter().any(|a| a == "--keep-wsl") {
+        f.kill_wsl = false;
+    }
+    if args.iter().any(|a| a == "--kill-wsl") {
+        f.kill_wsl = true;
+    }
     f
 }
 
 fn cli_run(mode: Mode, args: &[String]) -> i32 {
+    // argomenti sconosciuti = errore, mai eseguire per un refuso (es. --dryrun)
+    if let Some(bad) = args.iter().skip(1).find(|a| !CLI_RUN_ARGS.contains(&a.as_str())) {
+        con_print(&format!("argomento sconosciuto: {} (usa --dry-run per simulare)\n", bad));
+        return 2;
+    }
     let dry = args.iter().any(|a| a == "--dry-run");
     let json = args.iter().any(|a| a == "--json");
-    let flags = cli_flags(args);
     let cfg = engine::load_config();
+    let flags = cli_flags(&cfg.flags, args);
     let cb = |ev: Ev| {
         if json {
             return;
@@ -436,4 +496,29 @@ fn main() {
         ])
         .run(tauri::generate_context!())
         .expect("errore avvio Einherjar");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_allowed_url;
+
+    #[test]
+    fn url_ammessi() {
+        assert!(is_allowed_url("https://github.com/kiwivda/einherjar"));
+        assert!(is_allowed_url("https://github.com/kiwivda/einherjar/releases/tag/v0.10.0"));
+        assert!(is_allowed_url("https://github.com/kiwivda/einherjar#readme"));
+    }
+
+    #[test]
+    fn url_rifiutati() {
+        assert!(!is_allowed_url("http://github.com/kiwivda/einherjar"));
+        assert!(!is_allowed_url("https://github.com/kiwivda/einherjar.attacker.example"));
+        assert!(!is_allowed_url("https://github.com@evil.example/kiwivda/einherjar"));
+        assert!(!is_allowed_url("https://github.com:443/kiwivda/einherjar"));
+        assert!(!is_allowed_url("https://evil.example/kiwivda/einherjar"));
+        assert!(!is_allowed_url("https://github.com/kiwivda/einherjar?x=1&calc"));
+        assert!(!is_allowed_url("https://github.com/kiwivda/einherjar\r\ncalc"));
+        assert!(!is_allowed_url("javascript:alert(1)"));
+        assert!(!is_allowed_url("https://github.com/kiwivda/einherjar/../../evil"));
+    }
 }

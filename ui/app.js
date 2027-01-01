@@ -29,7 +29,7 @@ const I18N = {
     chipAddPlaceholder: "nome processo (es. obs64)", chipAddOk: "ok",
     flagsTitle: "Azioni rapide",
     fOverlay: "Tieni aperto NVIDIA Overlay", fHermes: "Tieni aperto Hermes", fEdge: "Tieni aperto Edge",
-    fSteam: "Chiudi Steam", fStream: "Tieni aperto Apollo/Sunshine",
+    fSteam: "Chiudi Steam", fStream: "Tieni aperto Apollo/Sunshine", fDocker: "Chiudi Docker Desktop", fWsl: "Spegni WSL",
     searchPh: "Cerca processo...", refresh: "Aggiorna",
     colName: "Nome", colClass: "Classe", colProc: "Proc", colMb: "RAM (MB)", tipColMb: "Memoria RAM totale usata da questo programma", tipColMbSvc: "Memoria RAM del processo che ospita il servizio", tipSvcShared: "Processo condiviso (es. svchost): la RAM è quella dell'intero processo", fltAll: "Tutte le classi", tipProgFilter: "Filtra i processi per classe", tipSortName: "Ordina per nome", tipSortClass: "Ordina per classe", tipSortCount: "Ordina per numero di processi", tipSortPath: "Ordina per percorso", tipSortDisplay: "Ordina per descrizione", tipSortState: "Ordina per stato", tipSortRule: "Ordina per regola", fltSvcAll: "Tutti i servizi", tipSvcFilter: "Filtra i servizi per stato o regola", svcFltToStop: "Da fermare", svcFltBench: "Solo Bench", colPath: "Percorso", colAction: "Regola",
     actKill: "Chiudi", actKeep: "Tieni aperto", actBench: "Bench", actReset: "reset",
@@ -80,7 +80,7 @@ const I18N = {
     tipFHermes: "Tieni aperto Hermes durante il gaming",
     tipFEdge: "Tieni aperto Edge durante il gaming",
     tipFSteam: "Chiudi Steam durante il gaming",
-    tipFStream: "Tieni aperto Apollo/Sunshine durante il gaming",
+    tipFStream: "Tieni aperto Apollo/Sunshine durante il gaming", tipFDocker: "Chiudi Docker Desktop (chiusura pulita --quit) durante il gaming", tipFWsl: "Spegni WSL (wsl --shutdown) durante il gaming",
     updTitle: "Aggiornamenti",
     updCurrent: "Versione attuale", updLatest: "Ultima release",
     updAvailable: "aggiornamento disponibile", updUpToDate: "Sei all'ultima versione.",
@@ -122,7 +122,7 @@ const I18N = {
     chipAddPlaceholder: "process name (e.g. obs64)", chipAddOk: "ok",
     flagsTitle: "Quick actions",
     fOverlay: "Keep NVIDIA Overlay open", fHermes: "Keep Hermes open", fEdge: "Keep Edge open",
-    fSteam: "Close Steam", fStream: "Keep Apollo/Sunshine open",
+    fSteam: "Close Steam", fStream: "Keep Apollo/Sunshine open", fDocker: "Close Docker Desktop", fWsl: "Shut down WSL",
     searchPh: "Search process...", refresh: "Refresh",
     colName: "Name", colClass: "Class", colProc: "Proc", colMb: "RAM (MB)", tipColMb: "Total RAM used by this program", tipColMbSvc: "RAM of the process hosting the service", tipSvcShared: "Shared process (e.g. svchost): RAM is for the whole process", fltAll: "All classes", tipProgFilter: "Filter processes by class", tipSortName: "Sort by name", tipSortClass: "Sort by class", tipSortCount: "Sort by process count", tipSortPath: "Sort by path", tipSortDisplay: "Sort by description", tipSortState: "Sort by state", tipSortRule: "Sort by rule", fltSvcAll: "All services", tipSvcFilter: "Filter services by state or rule", svcFltToStop: "To stop", svcFltBench: "Bench only", colPath: "Path", colAction: "Rule",
     actKill: "Close", actKeep: "Keep open", actBench: "Bench", actReset: "reset",
@@ -173,7 +173,7 @@ const I18N = {
     tipFHermes: "Keep Hermes open while gaming",
     tipFEdge: "Keep Edge open while gaming",
     tipFSteam: "Close Steam while gaming",
-    tipFStream: "Keep Apollo/Sunshine open while gaming",
+    tipFStream: "Keep Apollo/Sunshine open while gaming", tipFDocker: "Close Docker Desktop (clean --quit) while gaming", tipFWsl: "Shut down WSL (wsl --shutdown) while gaming",
     updTitle: "Updates",
     updCurrent: "Current version", updLatest: "Latest release",
     updAvailable: "update available", updUpToDate: "You are on the latest version.",
@@ -236,7 +236,7 @@ function renderBanner() {
 }
 
 function flagDefaults() {
-  return { keep_overlay: true, keep_hermes: false, keep_edge: false, kill_steam: false, keep_streaming: false };
+  return { keep_overlay: true, keep_hermes: false, keep_edge: false, kill_steam: false, keep_streaming: false, kill_docker: true, kill_wsl: true };
 }
 
 // Interruttore = "tieni aperto questo programma in gaming?"
@@ -248,7 +248,9 @@ const BASE_CHIPS = [
   { key: "keep_hermes", name: "Hermes", keepOn: true },
   { key: "keep_edge", name: "Edge", keepOn: true },
   { key: "kill_steam", name: "Steam", keepOn: false },
-  { key: "keep_streaming", name: "Apollo/Sunshine", keepOn: true }
+  { key: "keep_streaming", name: "Apollo/Sunshine", keepOn: true },
+  { key: "kill_docker", name: "Docker", keepOn: false },
+  { key: "kill_wsl", name: "WSL", keepOn: false }
 ];
 
 function chipIsOn(c) { return c.keepOn ? !!cfg.flags[c.key] : !cfg.flags[c.key]; }
@@ -276,13 +278,13 @@ function renderChips() {
   const chips = cfg.chips || [];
   chips.forEach((c, i) => {
     const on = cfg.extra_keep.includes(c.name);
-    out.push(`<span class="chipwrap"><button class="chip chipbtn ${on ? "chip-on" : "chip-off"}" data-uchip="${i}" title="${tr("chipHint")}">${chipLabel(on, c.name)}</button><button class="chipx" data-udel="${i}" title="${tr("chipDel")}">✕</button></span>`);
+    out.push(`<span class="chipwrap"><button class="chip chipbtn ${on ? "chip-on" : "chip-off"}" data-uchip="${i}" title="${tr("chipHint")}">${chipLabel(on, escHtml(c.name))}</button><button class="chipx" data-udel="${i}" title="${tr("chipDel")}">✕</button></span>`);
   });
   const promoted = new Set(chips.map(c => c.name));
   const extraNames = Array.from(new Set([...cfg.extra_kill, ...cfg.extra_keep])).filter(n => !promoted.has(n));
   extraNames.forEach(n => {
     const on = cfg.extra_keep.includes(n);
-    out.push(`<span class="chipwrap"><button class="chip chipbtn chip-extra ${on ? "chip-on" : "chip-off"}" data-extra-toggle="${n}" title="${tr("chipHint")}">${chipLabel(on, n)}</button><button class="chipx" data-extra-del="${n}" title="${tr("chipDel")}">✕</button></span>`);
+    out.push(`<span class="chipwrap"><button class="chip chipbtn chip-extra ${on ? "chip-on" : "chip-off"}" data-extra-toggle="${escHtml(n)}" title="${tr("chipHint")}">${chipLabel(on, escHtml(n))}</button><button class="chipx" data-extra-del="${escHtml(n)}" title="${tr("chipDel")}">✕</button></span>`);
   });
   out.push(`<button class="chip chipbtn chip-add" id="chipAdd" title="${tr("chipAddHint")}">+ ${tr("chipAdd")}</button>`);
   $("flagChips").innerHTML = out.join("");
@@ -314,7 +316,7 @@ function addChipPressed() {
     const names = Array.from(new Set((rows || []).map(r => r.name))).sort();
     const dl = document.createElement("datalist");
     dl.id = "procNames";
-    dl.innerHTML = names.map(n => `<option value="${n}"></option>`).join("");
+    dl.innerHTML = names.map(n => `<option value="${escHtml(n)}"></option>`).join("");
     const wrap = document.createElement("span");
     wrap.id = "chipForm";
     wrap.className = "chipform";
@@ -505,18 +507,19 @@ function renderRows() {
     const { inKill, inKeep, inBench } = rowActions(r.name);
     const hasRule = inKill || inKeep || inBench;
     const benchOn = inBench || r.class === "bench";
+    const nm = escHtml(r.name);
     const act = `<div class="rulebtns">
-      <button class="btn small rulebtn ${inKill ? "on" : ""}" data-act="kill" data-name="${r.name}" title="${tr("actKillTip")}">${tr("actKill")}</button>
-      <button class="btn small rulebtn ${inKeep ? "on" : ""}" data-act="keep" data-name="${r.name}" title="${tr("actKeepTip")}">${tr("actKeep")}</button>
-      <button class="btn small rulebtn benchbtn ${benchOn ? "on" : ""}" data-act="bench" data-name="${r.name}" title="${tr("actBenchTip")}">${tr("actBench")}</button>
-      <button class="btn small resetbtn ${hasRule ? "on" : ""}" data-act="reset" data-name="${r.name}" title="${tr("actResetTip")}" aria-label="${tr("actReset")}"${hasRule ? "" : " disabled"}>${RESET_SVG}</button>
+      <button class="btn small rulebtn ${inKill ? "on" : ""}" data-act="kill" data-name="${nm}" title="${tr("actKillTip")}">${tr("actKill")}</button>
+      <button class="btn small rulebtn ${inKeep ? "on" : ""}" data-act="keep" data-name="${nm}" title="${tr("actKeepTip")}">${tr("actKeep")}</button>
+      <button class="btn small rulebtn benchbtn ${benchOn ? "on" : ""}" data-act="bench" data-name="${nm}" title="${tr("actBenchTip")}">${tr("actBench")}</button>
+      <button class="btn small resetbtn ${hasRule ? "on" : ""}" data-act="reset" data-name="${nm}" title="${tr("actResetTip")}" aria-label="${tr("actReset")}"${hasRule ? "" : " disabled"}>${RESET_SVG}</button>
     </div>`;
     return `<tr>
-      <td>${r.name}${inKill ? " *" : ""}${inKeep ? " †" : ""}</td>
+      <td>${nm}${inKill ? " *" : ""}${inKeep ? " †" : ""}</td>
       <td>${badgeFor(r)}</td>
       <td class="num">${r.count}</td>
       <td class="num">${r.mb}</td>
-      <td class="path" title="${(r.path || "").replace(/"/g, "&quot;")}">${r.path || ""}</td>
+      <td class="path" title="${escHtml(r.path || "")}">${escHtml(r.path || "")}</td>
       <td class="rulecell">${act}</td>
     </tr>`;
   }).join("");
@@ -775,6 +778,8 @@ einherjar.exe --version</pre>
       <li>Servizi non fermati (<code>svc-skip</code> / <code>svc-fail</code>) = manca l'amministratore → «Riavvia come amministratore».</li>
       <li><b>Apollo / Sunshine</b> che non si chiude: l'host è <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (servizio <code>ApolloService</code>). Gira come SYSTEM, quindi serve l'amministratore; con «Tieni Apollo/Sunshine» spento Einherjar ora li chiude tutti e tre (log <code>kill</code> / <code>svc</code>).</li>
       <li><code>kill-fail</code> nel log: il processo non si è lasciato chiudere (di solito di SYSTEM senza amministratore).</li>
+      <li><b>Processi protetti</b>: i processi di sistema e critici (system, smss, csrss, winlogon, services, lsass, svchost, dwm, einherjar…) non vengono mai toccati, nemmeno se scritti in una regola o in <code>extra_kill</code>; vengono ripuliti dalla configurazione.</li>
+      <li><b>«Tieni aperto» vince</b> anche su Bench: un programma tenuto aperto non viene chiuso nemmeno da Bench 'em All.</li>
       <li><code>fdPHost</code>, <code>RmSvc</code> restano fermati/lì per dipendenze attive: innocuo, capita anche con lo script PowerShell.</li>
       <li>Restano ~230 processi invece di ~100? ~150 sono di sistema (sessione 0) e non si toccano; Hermes tenuto aggiunge ~45 processi.</li>
       <li>Overlay NVIDIA assente? «Tieni NVIDIA Overlay» deve essere on. Se un'app non torna, guarda <code>restore-*.jsonl</code>.</li>
@@ -860,6 +865,8 @@ einherjar.exe --version</pre>
       <li>Services not stopped (<code>svc-skip</code> / <code>svc-fail</code>) = missing administrator → «Restart as administrator».</li>
       <li><b>Apollo / Sunshine</b> not closing: the host is <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (service <code>ApolloService</code>). It runs as SYSTEM, so it needs administrator; with «Keep Apollo/Sunshine» off Einherjar now kills all three (log <code>kill</code> / <code>svc</code>).</li>
       <li><code>kill-fail</code> in the log: the process refused to close (usually SYSTEM-owned without administrator).</li>
+      <li><b>Protected processes</b>: system and critical processes (system, smss, csrss, winlogon, services, lsass, svchost, dwm, einherjar…) are never touched, even if written in a rule or in <code>extra_kill</code>; they are cleaned out of the config.</li>
+      <li><b>"Keep open" wins</b> over Bench: a program kept open is never closed by Bench 'em All either.</li>
       <li><code>fdPHost</code>, <code>RmSvc</code> may stay due to active dependencies: harmless.</li>
       <li>~230 processes left? ~150 are system (session 0); keeping Hermes adds ~45.</li>
       <li>No NVIDIA overlay? «Keep NVIDIA Overlay» must be on. App not back? check <code>restore-*.jsonl</code>.</li></ul>` },
@@ -903,9 +910,9 @@ function obRender() {
     }
     const list = cand.length
       ? cand.map(r => `<div class="ob-row">
-          <label class="ob-chk"><input type="checkbox" data-ob-name="${r.name}" /> <span>${r.name}</span>
+          <label class="ob-chk"><input type="checkbox" data-ob-name="${escHtml(r.name)}" /> <span>${escHtml(r.name)}</span>
           <span class="ob-meta">${r.mb} MB${r.count > 1 ? " · " + r.count + "x" : ""}</span></label>
-          <select class="ob-act" data-ob-act="${r.name}">
+          <select class="ob-act" data-ob-act="${escHtml(r.name)}">
             <option value="kill">${tr("chipKill")}</option>
             <option value="keep">${tr("chipKeep")}</option>
             <option value="bench">${tr("clsBench")}</option>
@@ -1061,7 +1068,7 @@ function renderResult() {
 
 // ---------------------------------------------------------------- AGGIORNAMENTI
 let upd = null, updAt = 0, updBusy = false;
-const escHtml = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const escHtml = (s) => String(s == null ? "" : s).replace(/[&<>"'`]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;", "`": "&#96;" }[c]));
 
 function updTitle() {
   const b = $("verBtn");
@@ -1189,13 +1196,15 @@ async function boot() {
     await refreshSvcs();
   });
 
-  document.querySelectorAll("#fOverlay,#fHermes,#fEdge,#fSteam,#fStream").forEach(el => {
+  document.querySelectorAll("#fOverlay,#fHermes,#fEdge,#fSteam,#fStream,#fDocker,#fWsl").forEach(el => {
     el.addEventListener("change", async () => {
       cfg.flags.keep_overlay = $("fOverlay").checked;
       cfg.flags.keep_hermes = $("fHermes").checked;
       cfg.flags.keep_edge = $("fEdge").checked;
       cfg.flags.kill_steam = $("fSteam").checked;
       cfg.flags.keep_streaming = $("fStream").checked;
+      cfg.flags.kill_docker = $("fDocker").checked;
+      cfg.flags.kill_wsl = $("fWsl").checked;
       await saveCfg();
       refreshRows(); renderChips();
     });
@@ -1262,6 +1271,8 @@ function applyCfgToInputs() {
   $("fEdge").checked = !!cfg.flags.keep_edge;
   $("fSteam").checked = !!cfg.flags.kill_steam;
   $("fStream").checked = !!cfg.flags.keep_streaming;
+  $("fDocker").checked = cfg.flags.kill_docker !== false;
+  $("fWsl").checked = cfg.flags.kill_wsl !== false;
 }
 
 window.addEventListener("DOMContentLoaded", boot);
