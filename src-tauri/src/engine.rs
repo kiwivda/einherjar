@@ -161,6 +161,7 @@ pub fn norm(name: &str) -> String {
 pub fn snapshot() -> Vec<ProcInfo> {
     let mut s = sysinfo::System::new_all();
     s.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
+    let wts = sys::wts_sessions();
     s.processes()
         .iter()
         .map(|(pid, p)| ProcInfo {
@@ -170,7 +171,12 @@ pub fn snapshot() -> Vec<ProcInfo> {
             exe: p.exe().map(|x| x.to_string_lossy().to_string()).unwrap_or_default(),
             cmd: p.cmd().iter().map(|x| x.to_string_lossy().to_string()).collect::<Vec<_>>().join(" "),
             mem_mb: p.memory() as f64 / 1048576.0,
-            session: p.session_id().map(|x| x.as_u32()).unwrap_or(u32::MAX),
+            // WTS conosce la sessione anche per i processi di SYSTEM (sysinfo li lascia a MAX)
+            session: wts.get(&pid.as_u32())
+                .copied()
+                .or_else(|| sys::pid_session(pid.as_u32()))
+                .or_else(|| p.session_id().map(|x| x.as_u32()))
+                .unwrap_or(u32::MAX),
         })
         .collect()
 }
@@ -233,7 +239,7 @@ pub fn flag_presence() -> Vec<String> {
 // Regole
 // ---------------------------------------------------------------------------
 pub fn app_conditional(name: &str) -> bool {
-    matches!(name, "msedge" | "nvidia overlay" | "steam" | "sunshine" | "encoderserver")
+    matches!(name, "msedge" | "nvidia overlay" | "steam" | "sunshine" | "sunshinesvc" | "apollo" | "encoderserver")
 }
 
 /// Nome nella lista "chiudi" (motore .ps1 + preset sicuro).
@@ -250,6 +256,11 @@ pub fn stop_service_patterns() -> Vec<&'static str> {
     p
 }
 
+/// Servizio dell'host di streaming (Apollo/Sunshine): fermato solo se keep_streaming = false.
+pub fn is_stream_service(name: &str) -> bool {
+    name.eq_ignore_ascii_case("ApolloService") || name.eq_ignore_ascii_case("sunshine")
+}
+
 pub fn app_target(name: &str, flags: &Flags, cfg: &Config) -> bool {
     if kill_list_has(name) || cfg.extra_kill.iter().any(|x| x == name) {
         return true;
@@ -258,7 +269,7 @@ pub fn app_target(name: &str, flags: &Flags, cfg: &Config) -> bool {
         "msedge" => !flags.keep_edge,
         "nvidia overlay" => !flags.keep_overlay,
         "steam" => flags.kill_steam,
-        "sunshine" | "encoderserver" => !flags.keep_streaming,
+        "sunshine" | "sunshinesvc" | "apollo" | "encoderserver" => !flags.keep_streaming,
         _ => false,
     }
 }
@@ -357,7 +368,7 @@ pub struct ClassRow {
 
 pub fn classify(flags: &Flags, cfg: &Config) -> Vec<ClassRow> {
     let snap = snapshot();
-    group_rows(&snap, 1, flags, cfg)
+    group_rows(&snap, sys::current_session(), flags, cfg)
 }
 
 fn group_rows(snap: &[ProcInfo], session: u32, flags: &Flags, cfg: &Config) -> Vec<ClassRow> {
@@ -394,11 +405,12 @@ pub fn service_plan(bench: bool, flags: &Flags) -> Vec<String> {
     }
     let mut out = Vec::new();
     for s in svcs.iter().filter(|s| s.running) {
-        let matched = patterns.iter().any(|pat| rules::like(&s.name, pat) || rules::like(&s.display, pat));
+        let matched = is_stream_service(&s.name)
+            || patterns.iter().any(|pat| rules::like(&s.name, pat) || rules::like(&s.display, pat));
         if !matched {
             continue;
         }
-        if s.name == "ApolloService" && flags.keep_streaming {
+        if is_stream_service(&s.name) && flags.keep_streaming {
             continue;
         }
         let bench_svc = bench && rules::BENCH_SERVICES.contains(&s.name.as_str());
@@ -439,7 +451,8 @@ pub fn service_rows(cfg: &Config) -> Vec<SvcRow> {
     }
     let mut out: Vec<SvcRow> = Vec::new();
     for s in svcs.iter() {
-        let matched = pats.iter().any(|pat| rules::like(&s.name, pat) || rules::like(&s.display, pat));
+        let matched = is_stream_service(&s.name)
+            || pats.iter().any(|pat| rules::like(&s.name, pat) || rules::like(&s.display, pat));
         if !matched {
             continue;
         }
@@ -631,6 +644,7 @@ impl<'a> Runner<'a> {
         if self.dry_run {
             return true;
         }
+        let mut ok = false;
         if mode == "graceful" {
             let posted = sys::close_main_window(p.pid);
             if posted {
@@ -639,17 +653,24 @@ impl<'a> Runner<'a> {
                     // attende la chiusura fino a 1.5 s
                     let alive = snapshot().iter().any(|x| x.pid == p.pid);
                     if !alive {
-                        return true;
+                        ok = true;
+                        break;
                     }
                     std::thread::sleep(Duration::from_millis(100));
                     waited += 1;
                 }
             }
-            sys::terminate(p.pid);
-        } else {
-            sys::terminate(p.pid);
         }
-        true
+        if !ok {
+            ok = sys::terminate(p.pid);
+        }
+        if !ok {
+            self.log.push(serde_json::json!({"t":"kill-fail","name":p.name,"pid":p.pid,"mode":mode}));
+            self.dead.remove(&p.pid);
+            self.killed = self.killed.saturating_sub(1);
+            self.freed_mb -= p.mem_mb;
+        }
+        ok
     }
 
     fn tree_pids(root: u32, snap: &[ProcInfo]) -> Vec<u32> {
@@ -812,7 +833,8 @@ impl<'a> Runner<'a> {
     fn phase_apps(&mut self) {
         self.say("[4/6] Applicazioni non necessarie...", "apps", 52);
         let snap = snapshot();
-        let targets: Vec<ProcInfo> = snap.iter().filter(|p| p.session == 1).cloned().collect();
+        let cur = sys::current_session();
+        let targets: Vec<ProcInfo> = snap.iter().filter(|p| p.session == cur).cloned().collect();
         let total = targets.len().max(1) as u32;
         for (i, p) in targets.iter().enumerate() {
             if (i as u32) % 8 == 0 {
@@ -843,11 +865,26 @@ impl<'a> Runner<'a> {
             patterns.extend(rules::BENCH_SERVICES.iter());
         }
         let mut stopped: Vec<String> = Vec::new();
+        // Senza privilegi di amministratore i servizi non si possono fermare: inutile tentare 49 volte.
+        if !self.dry_run && !sys::is_admin() {
+            let would: usize = running
+                .iter()
+                .filter(|s| {
+                    let m = patterns.iter().any(|pat| rules::like(&s.name, pat) || rules::like(&s.display, pat));
+                    m && !(is_stream_service(&s.name) && self.flags.keep_streaming)
+                        && !self.cfg.extra_keep_svc.iter().any(|x| x.eq_ignore_ascii_case(&s.name))
+                })
+                .count();
+            self.log.push(serde_json::json!({"t":"svc-skip","reason":"no-admin","would":would}));
+            self.say("   - senza amministratore: servizi non fermati", "svc", 68);
+            return;
+        }
         for (i, s) in running.iter().enumerate() {
             if (i as u32) % 5 == 0 {
                 self.emit("svc", 68 + (i as u32 * 22 / total), &format!("Servizio {}", s.name));
             }
-            let matched = patterns.iter().any(|pat| rules::like(&s.name, pat) || rules::like(&s.display, pat));
+            let matched = is_stream_service(&s.name)
+                || patterns.iter().any(|pat| rules::like(&s.name, pat) || rules::like(&s.display, pat));
             if !matched {
                 continue;
             }
@@ -855,7 +892,7 @@ impl<'a> Runner<'a> {
                 self.log.push(serde_json::json!({"t":"svc-keep","name":s.name}));
                 continue;
             }
-            if s.name == "ApolloService" && self.flags.keep_streaming {
+            if is_stream_service(&s.name) && self.flags.keep_streaming {
                 continue;
             }
             let bench_svc = self.bench() && rules::BENCH_SERVICES.contains(&s.name.as_str());
@@ -909,7 +946,8 @@ impl<'a> Runner<'a> {
         }
         std::thread::sleep(Duration::from_secs(2));
         let snap = snapshot();
-        for p in snap.iter().filter(|p| p.session == 1) {
+        let cur = sys::current_session();
+        for p in snap.iter().filter(|p| p.session == cur) {
             if !app_target(&p.name, &self.flags, &self.cfg) {
                 continue;
             }
@@ -937,6 +975,7 @@ pub struct Summary {
     pub elapsed_s: u64,
     pub log_path: String,
     pub survivors: Vec<ClassRow>,
+    pub admin: bool,
 }
 
 pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(Ev)) -> Summary {
@@ -966,8 +1005,14 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(E
         chain: Runner::self_chain(&snap0),
         dead: HashSet::new(),
     };
+    let is_admin = sys::is_admin();
+    r.log.push(serde_json::json!({"t":"admin","admin":is_admin}));
+    if !is_admin && !dry_run {
+        r.log.push(serde_json::json!({"t":"no-admin"}));
+        r.say("   - ATTENZIONE: senza privilegi di amministratore i servizi non vengono fermati", "init", 2);
+    }
     r.log.push(serde_json::json!({
-        "t":"header","ts":now_iso(),"bench":r.bench(),"dryrun":dry_run,
+        "t":"header","ts":now_iso(),"bench":r.bench(),"dryrun":dry_run,"admin":is_admin,
         "before":{"count":before.count,"freeMB":before.free_mb,"totalMB":before.total_mb}
     }));
     if matches!(mode, Mode::Bench) {
@@ -984,7 +1029,7 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(E
 
     let snap1 = snapshot();
     let after = stats(snap1.len());
-    let survivors = group_rows(&snap1, 1, flags, cfg).into_iter().take(8).collect::<Vec<_>>();
+    let survivors = group_rows(&snap1, sys::current_session(), flags, cfg).into_iter().take(8).collect::<Vec<_>>();
     let elapsed = r.t0.elapsed().as_secs();
     r.log.push(serde_json::json!({
         "t":"summary","after":{"count":after.count,"freeMB":after.free_mb},"killedCount":r.killed,
@@ -1009,6 +1054,7 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(E
         elapsed_s: elapsed,
         log_path,
         survivors,
+        admin: is_admin,
     }
 }
 

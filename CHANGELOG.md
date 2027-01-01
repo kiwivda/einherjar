@@ -2,6 +2,22 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.10.0] — 2027-01-01
+
+- **Risolto: Apollo/Sunshine non si chiudeva.** I processi `sunshine.exe`/`sunshinesvc.exe` appartengono a SYSTEM:
+  sysinfo non ne ricavava la sessione (`u32::MAX`) e venivano scartati dal filtro «sessione 1» (quindi invisibili
+  in Advanced e mai chiusi). Ora la mappa delle sessioni arriva da WTS (`WTSEnumerateProcessesExW`) con fallback
+  su `ProcessIdToSessionId`; `sunshinesvc` e `apollo` sono nomi condizionali del gruppo streaming; il servizio
+  `ApolloService` (e `sunshine`) è trattato in modo condizionale da `is_stream_service`. Verificato: audit →
+  `sunshine cond`, dry-run → `kill` di sunshine + `svc` ApolloService.
+- **Sessione corrente dinamica** (`sys::current_session()`) invece di 1 cablato.
+- **Niente più servizi «falliti» in silenzio senza amministratore**: `phase_services` scrive una sola riga
+  `svc-skip` (`reason:no-admin`, `would:N`), il motore registra `{"t":"admin"}` e `{"t":"no-admin"}`, e
+  `Summary.admin` fa comparire l'avviso nel riquadro risultato.
+- **`kill-fail`**: se `TerminateProcess` fallisce (tipico dei processi SYSTEM senza elevazione) il processo non
+  viene più contato come chiuso; il log lo segna.
+- Nuova CLI di diagnostica `ps [testo]`; help e manuale aggiornati.
+
 ## [0.9.1] — 2027-01-01
 
 - **Colonne allineate fra Programmi e Servizi**: la tabella Servizi ora segue lo stesso ordine

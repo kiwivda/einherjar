@@ -46,7 +46,7 @@ const I18N = {
     obDefaultsNote: "Sono già marcati dalle liste integrate: {n} programmi (classe Chiudi) e {m} servizi di Windows vengono spenti da Kill 'em All senza fare nulla. Li trovi in Advanced; i servizi si tolgono uno per uno dal pannello Servizi.",
     resBefore: "Processi prima", resAfter: "Processi dopo", resKilled: "Chiusi", resSvc: "Servizi fermi",
     resFreed: "Memoria liberata", resTime: "Tempo", resFree: "RAM libera prima → dopo",
-    dryNote: "DRY-RUN: nessuna azione eseguita",
+    resNoAdmin: "Senza diritti di amministratore: i servizi di Windows NON sono stati fermati. Usa «Riavvia come amministratore» in alto e rilancia.", dryNote: "DRY-RUN: nessuna azione eseguita",
     restoredOk: "Ripristino completato", restoredApps: "App riaperte", restoredSvc: "Servizi riavviati",
     logPath: "Log",
     chipsTotal: "chiudi", chipsKeep: "tieni aperti", chipsNew: "nuovi",
@@ -139,7 +139,7 @@ const I18N = {
     obDefaultsNote: "Built-in lists already mark: {n} programs (Close class) and {m} Windows services are stopped by Kill 'em All with no action needed. You find them in Advanced; services can be removed one by one from the Services panel.",
     resBefore: "Processes before", resAfter: "Processes after", resKilled: "Closed", resSvc: "Services stopped",
     resFreed: "Memory freed", resTime: "Time", resFree: "Free RAM before → after",
-    dryNote: "DRY-RUN: nothing was executed",
+    resNoAdmin: "No administrator rights: Windows services were NOT stopped. Use «Restart as administrator» at the top and run again.", dryNote: "DRY-RUN: nothing was executed",
     restoredOk: "Restore completed", restoredApps: "Apps reopened", restoredSvc: "Services restarted",
     logPath: "Log",
     chipsTotal: "close", chipsKeep: "keep open", chipsNew: "new",
@@ -417,6 +417,8 @@ function condState(name) {
     case "nvidia overlay": return f.keep_overlay ? "keep" : "kill";
     case "steam": return f.kill_steam ? "kill" : "keep";
     case "sunshine":
+    case "sunshinesvc":
+    case "apollo":
     case "encoderserver": return f.keep_streaming ? "keep" : "kill";
     default: return "kill";
   }
@@ -770,7 +772,9 @@ einherjar.exe --version</pre>
       <li>Einherjar non tocca <b>sé stesso</b> (antenati e WebView2 della propria finestra: <code>skip-self</code> nel log).</li>
       <li>Servizi critici (RPC, DCOM, event log, WMI, audio, plug and play…) protetti da regex compilate; <code>spacedesk</code> è in deny-list.</li>
       <li>Il Ripristino lancia le app con il <b>token utente</b> (via explorer), non elevate.</li>
-      <li>Servizi non fermati (<code>svc-fail</code>) = manca l'amministratore → «Riavvia come amministratore».</li>
+      <li>Servizi non fermati (<code>svc-skip</code> / <code>svc-fail</code>) = manca l'amministratore → «Riavvia come amministratore».</li>
+      <li><b>Apollo / Sunshine</b> che non si chiude: l'host è <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (servizio <code>ApolloService</code>). Gira come SYSTEM, quindi serve l'amministratore; con «Tieni Apollo/Sunshine» spento Einherjar ora li chiude tutti e tre (log <code>kill</code> / <code>svc</code>).</li>
+      <li><code>kill-fail</code> nel log: il processo non si è lasciato chiudere (di solito di SYSTEM senza amministratore).</li>
       <li><code>fdPHost</code>, <code>RmSvc</code> restano fermati/lì per dipendenze attive: innocuo, capita anche con lo script PowerShell.</li>
       <li>Restano ~230 processi invece di ~100? ~150 sono di sistema (sessione 0) e non si toccano; Hermes tenuto aggiunge ~45 processi.</li>
       <li>Overlay NVIDIA assente? «Tieni NVIDIA Overlay» deve essere on. Se un'app non torna, guarda <code>restore-*.jsonl</code>.</li>
@@ -853,7 +857,9 @@ einherjar.exe --version</pre>
       <li>Einherjar never touches itself (ancestors and its own WebView2: <code>skip-self</code>).</li>
       <li>Critical services protected by compiled regexes; <code>spacedesk</code> is denied.</li>
       <li>Restore launches apps as the regular user (via explorer).</li>
-      <li>Services not stopped (<code>svc-fail</code>) = missing administrator → «Restart as administrator».</li>
+      <li>Services not stopped (<code>svc-skip</code> / <code>svc-fail</code>) = missing administrator → «Restart as administrator».</li>
+      <li><b>Apollo / Sunshine</b> not closing: the host is <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (service <code>ApolloService</code>). It runs as SYSTEM, so it needs administrator; with «Keep Apollo/Sunshine» off Einherjar now kills all three (log <code>kill</code> / <code>svc</code>).</li>
+      <li><code>kill-fail</code> in the log: the process refused to close (usually SYSTEM-owned without administrator).</li>
       <li><code>fdPHost</code>, <code>RmSvc</code> may stay due to active dependencies: harmless.</li>
       <li>~230 processes left? ~150 are system (session 0); keeping Hermes adds ~45.</li>
       <li>No NVIDIA overlay? «Keep NVIDIA Overlay» must be on. App not back? check <code>restore-*.jsonl</code>.</li></ul>` },
@@ -1040,7 +1046,8 @@ function renderResult() {
       <div class="cell"><div class="k">${tr("resKilled")}</div><div class="v">${s.killed} (${s.services} ${tr("resSvc").toLowerCase()})</div></div>
       <div class="cell"><div class="k">${tr("resFreed")}</div><div class="v">${(s.freed_mb / 1024).toFixed(1)} GB</div></div>
       <div class="cell"><div class="k">${tr("resTime")}</div><div class="v">${s.elapsed_s}s</div></div>
-      <div class="wide">${tr("resFree")}: ${(s.before_free_mb / 1024).toFixed(1)} → ${(s.after_free_mb / 1024).toFixed(1)} GB · ${tr("logPath")}: ${s.log_path}${s.dry_run ? " · " + tr("dryNote") : ""}${cfg && cfg.flags.keep_hermes ? " · Hermes tenuto (flag)" : ""}</div>`;
+      <div class="wide">${tr("resFree")}: ${(s.before_free_mb / 1024).toFixed(1)} → ${(s.after_free_mb / 1024).toFixed(1)} GB · ${tr("logPath")}: ${s.log_path}${s.dry_run ? " · " + tr("dryNote") : ""}${cfg && cfg.flags.keep_hermes ? " · Hermes tenuto (flag)" : ""}</div>
+      ${s.admin === false && !s.dry_run ? `<div class="wide warnline">${tr("resNoAdmin")}</div>` : ""}`;
   } else {
     const o = r.data;
     box.innerHTML = `

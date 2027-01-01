@@ -1,6 +1,6 @@
 [package]
 name = "einherjar"
-version = "0.9.1"
+version = "0.10.0"
 edition = "2021"
 description = "Einherjar - Gaming Mode (portable)"
 
@@ -20,6 +20,7 @@ windows-sys = { version = "0.59", features = [
   "Win32_Security",
   "Win32_System_Threading",
   "Win32_System_Services",
+  "Win32_System_RemoteDesktop",
   "Win32_System_Console",
   "Win32_Storage_FileSystem",
   "Win32_System_IO",

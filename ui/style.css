@@ -235,3 +235,5 @@ input:checked + .mj::before{content:"";position:absolute;left:50%;bottom:1px;wid
 .tbl th.sortable:hover{color:var(--text)}
 .tbl th.sortable.sorted-asc::after{content:" \25B2";font-size:8px;color:var(--gold)}
 .tbl th.sortable.sorted-desc::after{content:" \25BC";font-size:8px;color:var(--gold)}
+
+.warnline{color:#ffb46b}

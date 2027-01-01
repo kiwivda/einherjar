@@ -85,6 +85,44 @@ pub fn close_main_window(pid: u32) -> bool {
 // ---------------------------------------------------------------------------
 // Servizi (SCM)
 // ---------------------------------------------------------------------------
+/// Sessione Windows di un PID (funziona anche per processi di SYSTEM, dove sysinfo fallisce).
+pub fn pid_session(pid: u32) -> Option<u32> {
+    unsafe {
+        let mut s: u32 = 0;
+        if windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId(pid, &mut s) != 0 {
+            Some(s)
+        } else {
+            None
+        }
+    }
+}
+
+/// Sessione del processo corrente (di norma 1).
+pub fn current_session() -> u32 {
+    pid_session(std::process::id()).unwrap_or(1)
+}
+
+/// Mappa pid -> sessione via WTS (funziona anche sui processi di SYSTEM senza admin).
+pub fn wts_sessions() -> std::collections::HashMap<u32, u32> {
+    let mut map = std::collections::HashMap::new();
+    unsafe {
+        use windows_sys::Win32::System::RemoteDesktop::*;
+        let mut level: u32 = 1;
+        let mut pp: *mut u16 = std::ptr::null_mut();
+        let mut count: u32 = 0;
+        if WTSEnumerateProcessesExW(WTS_CURRENT_SERVER_HANDLE, &mut level, 0xFFFF_FFFF, &mut pp, &mut count) != 0 {
+            if !pp.is_null() {
+                let slice = std::slice::from_raw_parts(pp as *const WTS_PROCESS_INFO_EXW, count as usize);
+                for p in slice {
+                    map.insert(p.ProcessId, p.SessionId);
+                }
+            }
+            let _ = WTSFreeMemoryExW(WTSTypeProcessInfoLevel1, pp as _, count);
+        }
+    }
+    map
+}
+
 #[derive(Clone)]
 pub struct SvcInfo {
     pub name: String,

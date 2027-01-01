@@ -353,6 +353,20 @@ fn main() {
         "audit" | "classify" => {
             std::process::exit(cli_audit(&args));
         }
+        "ps" => {
+            // debug: einherjar.exe ps <sottostringa>
+            let pat = args.get(1).cloned().unwrap_or_default().to_lowercase();
+            let snap = engine::snapshot();
+            let mut n = 0;
+            for p in snap.iter() {
+                if pat.is_empty() || p.name.contains(&pat) || p.exe.to_lowercase().contains(&pat) {
+                    con_print(&format!("name={} pid={} ppid={} sess={} mb={:.1} exe={}\n", p.name, p.pid, p.ppid, p.session, p.mem_mb, p.exe));
+                    n += 1;
+                }
+            }
+            con_print(&format!("totale snapshot={} match={}\n", snap.len(), n));
+            std::process::exit(0);
+        }
         "status" => {
             let st = current_state();
             con_print(&(serde_json::to_string_pretty(&st).unwrap_or_default() + "\n"));

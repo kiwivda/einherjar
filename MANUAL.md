@@ -51,6 +51,22 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
 | Percorso | exe del processo |
 | Regola | quattro comandi per riga: `Chiudi` → nome in `extra_kill`; `Tieni aperto` → in `extra_keep`; `Bench` → in `extra_bench` (si chiude **solo** in Bench 'em All, evidenziato in azzurro); cerchio `↺` = reset (toglie la regola, torna al default). La regola attiva è in oro; il cerchio `↺` si accende quando una regola c'è |
 
+### Amministratore, Apollo/Sunshine e diagnostica
+
+- **Fermare i servizi richiede i privilegi di amministratore.** Senza elevazione il motore non tenta 49 fermate
+  (una riga `svc-skip` con `reason: no-admin` e il conteggio `would`), e il risultato della corsa mostra l'avviso
+  «Senza diritti di amministratore: i servizi di Windows NON sono stati fermati». Si risolve con «Riavvia come
+  amministratore» (badge in alto).
+- **Apollo/Sunshine** (host di streaming) è `sunshine.exe` + `sunshinesvc.exe` come processi e `ApolloService`
+  come servizio; gira come SYSTEM. Con «Tieni Apollo/Sunshine» spento viene chiuso tutto (processi in sessione 1
+  e servizio); con il flag acceso resta intatto. Se un processo non si chiude il log ha `kill-fail` (tipico di
+  SYSTEM senza amministratore).
+- **Sessione dei processi**: Einherjar la legge con WTS (`WTSEnumerateProcessesEx`) e poi `ProcessIdToSessionId`:
+  i processi di proprietà di SYSTEM non finiscono più in «sessione sconosciuta» (prima venivano esclusi dalla
+  tabella e dalla chiusura).
+- Comandi di diagnostica: `einherjar.exe ps [testo]` (processi con sessione/PID), `einherjar.exe svc table`
+  (JSON della tabella servizi), `einherjar.exe audit --json`.
+
 ### Advanced: due linguette — Programmi e Servizi
 
 In cima alla scheda Advanced ci sono due linguette:
