@@ -359,8 +359,14 @@ fn main() {
             std::process::exit(0);
         }
         "svc" => {
-            // debug: einherjar.exe svc <nome> [state|start|stop]
+            // debug: einherjar.exe svc <nome> [state|start|stop]  |  einherjar.exe svc table
             let name = args.get(1).cloned().unwrap_or_default();
+            if name == "table" {
+                let cfg = engine::load_config();
+                let res = engine::service_rows(&cfg);
+                con_print(&(serde_json::to_string(&res).unwrap_or_default() + "\n"));
+                std::process::exit(0);
+            }
             let action = args.get(2).cloned().unwrap_or_else(|| "state".into());
             let out = match action.as_str() {
                 "stop" => format!("stop {} -> {}\n", name, sys::service_stop(&name)),

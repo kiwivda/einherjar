@@ -418,12 +418,27 @@ pub struct SvcRow {
     pub running: bool,
     pub kept: bool,
     pub bench: bool,
+    pub pid: u32,
+    pub mb: f64,
+    pub shared: bool,
 }
 
 pub fn service_rows(cfg: &Config) -> Vec<SvcRow> {
     let pats = stop_service_patterns();
+    let svcs = sys::enum_services();
+    // RAM del processo che ospita il servizio + quanti servizi condividono lo stesso PID
+    let mut mem_by_pid: std::collections::HashMap<u32, f64> = std::collections::HashMap::new();
+    for p in snapshot().iter() {
+        mem_by_pid.entry(p.pid).or_insert(p.mem_mb);
+    }
+    let mut count_by_pid: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();
+    for s in svcs.iter() {
+        if s.pid != 0 {
+            *count_by_pid.entry(s.pid).or_insert(0) += 1;
+        }
+    }
     let mut out: Vec<SvcRow> = Vec::new();
-    for s in sys::enum_services().iter() {
+    for s in svcs.iter() {
         let matched = pats.iter().any(|pat| rules::like(&s.name, pat) || rules::like(&s.display, pat));
         if !matched {
             continue;
@@ -432,12 +447,16 @@ pub fn service_rows(cfg: &Config) -> Vec<SvcRow> {
         if !bench && rules::service_protected(&s.name.to_lowercase()) {
             continue;
         }
+        let mb = if s.running { *mem_by_pid.get(&s.pid).unwrap_or(&0.0) } else { 0.0 };
         out.push(SvcRow {
             name: s.name.clone(),
             display: s.display.clone(),
             running: s.running,
             kept: cfg.extra_keep_svc.iter().any(|x| x.eq_ignore_ascii_case(&s.name)),
             bench,
+            pid: s.pid,
+            mb,
+            shared: count_by_pid.get(&s.pid).copied().unwrap_or(0) > 1,
         });
     }
     out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));

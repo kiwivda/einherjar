@@ -90,6 +90,7 @@ pub struct SvcInfo {
     pub name: String,
     pub display: String,
     pub running: bool,
+    pub pid: u32,
 }
 
 fn to_string_wide(p: *const u16) -> String {
@@ -135,7 +136,8 @@ pub fn enum_services() -> Vec<SvcInfo> {
                 let name = to_string_wide(e.lpServiceName);
                 let display = to_string_wide(e.lpDisplayName);
                 let running = e.ServiceStatusProcess.dwCurrentState == SERVICE_RUNNING;
-                out.push(SvcInfo { name, display, running });
+                let pid = e.ServiceStatusProcess.dwProcessId;
+                out.push(SvcInfo { name, display, running, pid });
             }
         }
         CloseServiceHandle(hscm);

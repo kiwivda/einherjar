@@ -2,6 +2,14 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.9.0] — 2027-01-01
+
+- **Colonna RAM (MB) anche nella linguetta Servizi**: `SvcInfo` ora legge il PID del servizio da
+  `SERVICE_STATUS_PROCESS` e `engine::service_rows` lo incrocia con la snapshot dei processi
+  (`SvcRow.pid/mb/shared`); valore arrotondato, «—» per i servizi fermi, ordinabile come le altre.
+  Con `svc table` (CLI) si stampa il JSON della tabella servizi. Sul PC: 84 servizi in elenco, 49 accesi.
+- HELP in-app, `MANUAL.md` e screenshot `advanced_services.webp` aggiornati.
+
 ## [0.8.0] — 2027-01-01
 
 - **Filtri e ordinamento** in entrambe le linguette di Advanced.
