@@ -80,6 +80,20 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
 - **Aggiornamenti**: si riscarica sempre l'exe (nessuna cache riusata), URL solo github.com; firma minisign in arrivo (0.11).
 - **Azioni rapide nuove**: «Chiudi Docker Desktop» e «Spegni WSL» (default accesi).
 
+
+### Firma, stato e lock (dalla 0.11.0)
+
+- **Release firmate (minisign)**: ogni release ha `einherjar.exe` e `einherjar.exe.minisig`. L'app verifica la firma con
+  la chiave pubblica incorporata prima di installare; senza firma valida l'aggiornamento si rifiuta. Per controllare a
+  mano: `einherjar.exe verify einherjar.exe` (oppure `minisign -Vm einherjar.exe -P RWQmB1as6GGd9V7OyyFN0qR1P9GSKMLMel6mNSkiM25nF0Ux9jmE/2Jp`).
+- **Aggiornamento con rollback**: se il nuovo exe non parte, lo script rimette il file precedente (`.old`) e riavvia.
+- **Stato atomico**: `state.json` viene scritto dopo ogni azione con copia `.bak`; se un ripristino non riesce del tutto
+  lo stato resta attivo con le sole voci mancanti (ripristino parziale) e si può riprovare.
+- **Un'operazione alla volta**: un lock in `%LOCALAPPDATA%\Einherjar\run.lock` impedisce run/ripristini contemporanei
+  da GUI e CLI (`operazione gia' in corso (PID n)`, uscita CLI 3).
+- **Config protetta**: limiti su nomi e chip; `config.json` illeggibile viene copiato in `config.json.bak` e l'app parte
+  con i valori predefiniti mostrando l'avviso.
+
 ### Advanced: due linguette — Programmi e Servizi
 
 In cima alla scheda Advanced ci sono due linguette:

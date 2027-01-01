@@ -91,29 +91,72 @@ impl Default for Config {
 pub fn config_path() -> PathBuf {
     data_dir().join("config.json")
 }
-pub fn load_config() -> Config {
-    match fs::read_to_string(config_path()) {
-        Ok(txt) => match serde_json::from_str::<Config>(&txt) {
-            Ok(mut c) => {
-                sanitize_config(&mut c);
-                c
-            }
-            Err(_) => {
-                // config illeggibile: conserva una copia e riparti dai default (avvisato nel log del run)
-                let p = config_path();
-                let _ = fs::copy(&p, p.with_extension("json.corrupt"));
-                Config::default()
-            }
-        },
-        Err(_) => Config::default(),
+pub fn state_path() -> PathBuf {
+    data_dir().join("state.json")
+}
+
+/// Nota persistente per i problemi di configurazione/stato trovati all'avvio.
+fn boot_warning(msg: &str) {
+    let _ = fs::create_dir_all(log_dir());
+    let line = format!("{} {}\n", now_iso(), msg);
+    if let Ok(mut f) = fs::OpenOptions::new().create(true).append(true).open(log_dir().join("warnings.log")) {
+        use std::io::Write;
+        let _ = f.write_all(line.as_bytes());
     }
 }
-pub fn save_config(cfg: &Config) -> bool {
-    let _ = fs::create_dir_all(data_dir());
-    match serde_json::to_string_pretty(cfg) {
-        Ok(txt) => fs::write(config_path(), txt).is_ok(),
-        Err(_) => false,
+
+/// Scrittura atomica: copia `.bak` della versione precedente, file temporaneo nella stessa
+/// cartella, poi rename (su Windows sostituisce il file esistente in un colpo solo).
+pub fn write_atomic(path: &Path, content: &str) -> Result<(), String> {
+    let fname = path.file_name().map(|x| x.to_string_lossy().to_string()).unwrap_or_else(|| "file".into());
+    let dir = path.parent().map(|p| p.to_path_buf()).unwrap_or_else(|| PathBuf::from("."));
+    fs::create_dir_all(&dir).map_err(|e| format!("cartella {}: {}", dir.display(), e))?;
+    if path.exists() {
+        let _ = fs::copy(path, dir.join(format!("{}.bak", fname)));
     }
+    let tmp = dir.join(format!("{}.tmp", fname));
+    fs::write(&tmp, content).map_err(|e| format!("scrittura {}: {}", fname, e))?;
+    fs::rename(&tmp, path).map_err(|e| {
+        let _ = fs::remove_file(&tmp);
+        format!("sostituzione {}: {}", fname, e)
+    })
+}
+
+/// Carica la configurazione; Err solo se il file esiste ma non e' leggibile (viene copiato
+/// in config.json.bak). File assente = valori predefiniti.
+pub fn try_load_config() -> Result<Config, String> {
+    let p = config_path();
+    let txt = match fs::read_to_string(&p) {
+        Ok(x) => x,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Config::default()),
+        Err(e) => return Err(format!("lettura config.json: {}", e)),
+    };
+    match serde_json::from_str::<Config>(&txt) {
+        Ok(mut c) => {
+            sanitize_config(&mut c);
+            Ok(c)
+        }
+        Err(e) => {
+            let _ = fs::copy(&p, p.with_file_name("config.json.bak"));
+            Err(format!("config.json illeggibile ({}): copia in config.json.bak, uso i valori predefiniti", e))
+        }
+    }
+}
+
+pub fn load_config() -> Config {
+    match try_load_config() {
+        Ok(c) => c,
+        Err(e) => {
+            boot_warning(&e);
+            Config::default()
+        }
+    }
+}
+
+/// Salva la configurazione (atomico). Err in caso di errore di scrittura.
+pub fn save_config(cfg: &Config) -> Result<(), String> {
+    let txt = serde_json::to_string_pretty(cfg).map_err(|e| format!("config: {}", e))?;
+    write_atomic(&config_path(), &txt)
 }
 
 #[derive(Clone, Serialize, Deserialize, Default)]
@@ -141,22 +184,39 @@ pub struct State {
     pub hermes: HermesState,
     pub bench: bool,
 }
-pub fn state_path() -> PathBuf {
-    data_dir().join("state.json")
-}
-pub fn load_state() -> State {
-    match fs::read_to_string(state_path()) {
-        Ok(txt) => serde_json::from_str::<State>(&txt).unwrap_or_default(),
-        Err(_) => State::default(),
+
+pub fn try_load_state() -> Result<State, String> {
+    let p = state_path();
+    let txt = match fs::read_to_string(&p) {
+        Ok(x) => x,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(State::default()),
+        Err(e) => return Err(format!("lettura state.json: {}", e)),
+    };
+    match serde_json::from_str::<State>(&txt) {
+        Ok(s) => Ok(s),
+        Err(e) => {
+            let _ = fs::copy(&p, p.with_file_name("state.json.bak"));
+            Err(format!("state.json illeggibile: {}", e))
+        }
     }
 }
-pub fn save_state(st: &State) {
-    let _ = fs::create_dir_all(data_dir());
+
+pub fn load_state() -> State {
+    match try_load_state() {
+        Ok(s) => s,
+        Err(e) => {
+            boot_warning(&e);
+            State::default()
+        }
+    }
+}
+
+/// Salva lo stato (atomico). Err in caso di errore di scrittura.
+pub fn save_state(st: &State) -> Result<(), String> {
     let mut s = st.clone();
     s.updated = now_iso();
-    if let Ok(txt) = serde_json::to_string_pretty(&s) {
-        let _ = fs::write(state_path(), txt);
-    }
+    let txt = serde_json::to_string_pretty(&s).map_err(|e| format!("stato: {}", e))?;
+    write_atomic(&state_path(), &txt)
 }
 
 // ---------------------------------------------------------------------------
@@ -300,58 +360,114 @@ pub fn is_known_service_name(name: &str) -> bool {
 
 /// Pulizia minima della configurazione: nomi normalizzati, niente doppioni, niente processi protetti
 /// in extra_kill/extra_bench. Restituisce i nomi scartati (per il log/avviso).
+pub const MAX_NAMES: usize = 200;
+pub const MAX_NAME_LEN: usize = 80;
+pub const MAX_CHIPS: usize = 40;
+
+fn clean_name(raw: &str) -> Option<String> {
+    let n = norm(raw);
+    if n.is_empty() || n.len() > MAX_NAME_LEN {
+        return None;
+    }
+    if !n.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, ' ' | '-' | '_' | '.' | '+' | '(' | ')' | '&')) {
+        return None;
+    }
+    Some(n)
+}
+
+fn clean_service_name(raw: &str) -> Option<String> {
+    let n = raw.trim().to_lowercase();
+    if n.len() < 3 || n.len() > MAX_NAME_LEN {
+        return None;
+    }
+    if !n.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.')) {
+        return None;
+    }
+    Some(n)
+}
+
+/// Validazione completa della configurazione: nomi normalizzati e limitati, niente doppioni,
+/// niente processi protetti in extra_kill/extra_bench, «Tieni aperto» vince, chip coerenti.
+/// Restituisce i nomi scartati.
 pub fn sanitize_config(cfg: &mut Config) -> Vec<String> {
     let mut rejected: Vec<String> = Vec::new();
-    let clean = |list: &[String], rejected: &mut Vec<String>| -> Vec<String> {
+    // kill: scarta sistema e nomi critici; bench: scarta solo i processi di sistema (in Bench
+    // i suoi strumenti si chiudono, anche se stanno in DENY_NAMES)
+    let clean_list = |list: &[String], hard: bool, rejected: &mut Vec<String>| -> Vec<String> {
+        let _ = hard;
         let mut out: Vec<String> = Vec::new();
         for raw in list {
-            let n = norm(raw);
-            if n.is_empty() || n.len() > 100 || n.chars().any(|c| c.is_control()) {
-                rejected.push(raw.clone());
-                continue;
-            }
-            if crate::preset::NEVER_KILL.contains(&n.as_str()) || rules::DENY_NAMES.contains(&n.as_str()) {
-                rejected.push(n);
-                continue;
-            }
-            if !out.contains(&n) {
-                out.push(n);
+            match clean_name(raw) {
+                Some(n) => {
+                    let blocked = crate::preset::NEVER_KILL.contains(&n.as_str())
+                        || crate::preset::HARD_DENY.contains(&n.as_str());
+                    if blocked {
+                        rejected.push(n);
+                        continue;
+                    }
+                    if !out.contains(&n) && out.len() < MAX_NAMES {
+                        out.push(n);
+                    }
+                }
+                None => rejected.push(raw.clone()),
             }
         }
         out
     };
-    let mut rejected2: Vec<String> = Vec::new();
-    cfg.extra_kill = clean(&cfg.extra_kill, &mut rejected);
-    cfg.extra_bench = clean(&cfg.extra_bench, &mut rejected2);
-    rejected.extend(rejected2);
+    let mut rej2: Vec<String> = Vec::new();
+    cfg.extra_kill = clean_list(&cfg.extra_kill, true, &mut rejected);
+    cfg.extra_bench = clean_list(&cfg.extra_bench, false, &mut rej2);
+    rejected.extend(rej2);
+    // extra_keep: nomi normalizzati (un nome protetto qui non serve, ma non e' un errore)
     let mut keep: Vec<String> = Vec::new();
     for raw in cfg.extra_keep.iter() {
-        let n = norm(raw);
-        if !n.is_empty() && n.len() <= 100 && !keep.contains(&n) {
-            keep.push(n);
+        if let Some(n) = clean_name(raw) {
+            if !keep.contains(&n) && keep.len() < MAX_NAMES {
+                keep.push(n);
+            }
         }
     }
     cfg.extra_keep = keep;
+    // servizi da tenere attivi
+    let mut keep_svc: Vec<String> = Vec::new();
+    for raw in cfg.extra_keep_svc.iter() {
+        if let Some(n) = clean_service_name(raw) {
+            if !keep_svc.contains(&n) && keep_svc.len() < MAX_NAMES {
+                keep_svc.push(n);
+            }
+        }
+    }
+    cfg.extra_keep_svc = keep_svc;
+    // «Tieni aperto» vince su Bench e su Chiudi; niente doppioni in Bench
+    cfg.extra_kill.retain(|k| !cfg.extra_keep.contains(k));
+    let keep_set = cfg.extra_keep.clone();
     let mut bench_clean: Vec<String> = Vec::new();
-    for raw in cfg.extra_bench.iter() {
-        if !cfg.extra_keep.contains(raw) && !bench_clean.contains(raw) {
-            bench_clean.push(raw.clone());
+    for b in cfg.extra_bench.iter() {
+        if !keep_set.contains(b) && !bench_clean.contains(b) {
+            bench_clean.push(b.clone());
         }
     }
     cfg.extra_bench = bench_clean;
-    // extra_keep e extra_bench non possono contenere lo stesso nome: vince keep
-    cfg.extra_kill.retain(|k| !cfg.extra_keep.contains(k));
-    cfg.extra_bench.retain(|b| !cfg.extra_keep.contains(b));
-    // chip: azione valida e nome presente in almeno una lista
+    // chip: azione ammessa (kill|keep) e nome presente in almeno una lista
     let kill = cfg.extra_kill.clone();
-    let keep = cfg.extra_keep.clone();
+    let keep2 = cfg.extra_keep.clone();
     cfg.chips.retain(|c| {
-        let act = if c.action == "keep" { "keep" } else { "kill" };
-        let n = norm(&c.name);
-        (act == "keep" && keep.contains(&n)) || (act == "kill" && kill.contains(&n))
+        if c.action != "kill" && c.action != "keep" {
+            return false;
+        }
+        let n = match clean_name(&c.name) {
+            Some(x) => x,
+            None => return false,
+        };
+        (c.action == "keep" && keep2.contains(&n)) || (c.action == "kill" && kill.contains(&n))
     });
+    for c in cfg.chips.iter_mut() {
+        c.name = norm(&c.name);
+    }
     cfg.chips.sort_by(|a, b| a.name.cmp(&b.name));
     cfg.chips.dedup_by(|a, b| a.name.eq_ignore_ascii_case(&b.name));
+    cfg.chips.truncate(MAX_CHIPS);
+    cfg.lang = if cfg.lang.to_lowercase().starts_with("en") { "en".into() } else { "it".into() };
     rejected
 }
 
@@ -380,28 +496,32 @@ pub fn is_bench_name(name: &str, cfg: &Config) -> bool {
 
 pub fn is_denied(name: &str, cfg: &Config, bench: bool) -> bool {
     // 1) MAI: processi di sistema e critici non sono derogabili da nessuna regola ne' modalita'
-    if crate::preset::NEVER_KILL.contains(&name) || rules::DENY_NAMES.contains(&name) {
+    if crate::preset::NEVER_KILL.contains(&name) {
         return true;
     }
     // 2) "Tieni aperto" vince sempre, anche in Bench
     if cfg.extra_keep.iter().any(|x| x == name) {
         return true;
     }
-    // 3) marcato Bench: chiudibile solo in Bench (se non e' protetto)
+    // 3) nomi critici (shell, sicurezza, Einherjar): nemmeno Bench o extra_kill li scavallano
+    if crate::preset::HARD_DENY.contains(&name) {
+        return true;
+    }
+    // 4) marcato Bench (BENCH_TARGETS o extra_bench): chiudibile solo in Bench
     if bench && is_bench_name(name, cfg) {
         return false;
     }
-    // 4) regola utente esplicita per un nome non protetto
+    // 5) regola utente esplicita: puo' chiudere utility di monitoraggio/overlay
     if cfg.extra_kill.iter().any(|x| x == name) {
         return false;
+    }
+    // 6) protetti di default (DENY_NAMES)
+    if rules::DENY_NAMES.contains(&name) {
+        return true;
     }
     false
 }
 
-
-/// Normalizza la command line da salvare/riusare per riaprire un'app:
-/// i figli Chromium (--type=...) vengono salvati senza argomenti; alcuni nomi
-/// hanno argomenti di sessione che non vanno ripassati.
 pub fn clean_cmd(name: &str, cmd: &str) -> String {
     let low = cmd.to_lowercase();
     if low.contains("--type=") || low.contains("--utility-sub-type") || low.contains("--gpu-process") {
@@ -646,6 +766,7 @@ pub struct Runner<'a> {
     pub log: Log,
     pub chain: HashSet<u32>,
     pub dead: HashSet<u32>,
+    pub save_err: bool,
 }
 
 impl<'a> Runner<'a> {
@@ -667,6 +788,20 @@ impl<'a> Runner<'a> {
     }
     /// Processi da non toccare mai: noi stessi, i nostri antenati e i nostri
     /// discendenti (i processi WebView2 della nostra finestra!).
+    /// Salva subito lo stato su disco dopo ogni azione, cosi' un'interruzione non perde nulla.
+    fn checkpoint(&mut self) {
+        if self.dry_run {
+            return;
+        }
+        if let Err(e) = save_state(&self.state) {
+            if !self.save_err {
+                self.save_err = true;
+                self.log.push(serde_json::json!({"t":"state-fail","error":e}));
+            }
+        }
+    }
+
+    /// Vero se l'app scelta dall'utente va lasciata fuori dal ripristino automatico.
     fn self_chain(snap: &[ProcInfo]) -> HashSet<u32> {
         let mut chain = HashSet::new();
         let map: HashMap<u32, u32> = snap.iter().map(|p| (p.pid, p.ppid)).collect();
@@ -719,6 +854,7 @@ impl<'a> Runner<'a> {
             let exists = self.state.apps.iter().any(|a| a.path.eq_ignore_ascii_case(&p.exe));
             if !exists {
                 self.state.apps.push(AppEntry { name: p.name.clone(), path: p.exe.clone(), cmd: clean_cmd(&p.name, &p.cmd) });
+                self.checkpoint();
             }
         }
     }
@@ -827,6 +963,7 @@ impl<'a> Runner<'a> {
         }
         self.say("[1/6] Docker Desktop: chiusura pulita...", "docker", 2);
         self.state.docker = true;
+        self.checkpoint();
         if !self.dry_run {
             // solo il percorso di installazione: mai eseguire un exe arbitrario che si chiama "Docker Desktop"
             let exe = docker_exe();
@@ -862,6 +999,7 @@ impl<'a> Runner<'a> {
             &snap2,
             "force",
         );
+        self.checkpoint();
     }
 
     fn phase_wsl(&mut self) {
@@ -877,6 +1015,7 @@ impl<'a> Runner<'a> {
         }
         self.say("[2/6] WSL: shutdown e rilascio RAM...", "wsl", 30);
         self.state.wsl = true;
+        self.checkpoint();
         let vm_mb: f64 = snap.iter().filter(|p| p.name.starts_with("vmmem")).map(|p| p.mem_mb).sum();
         self.log.push(serde_json::json!({"t":"wsl","was":true,"vmmemMB":vm_mb.round()}));
         if !self.dry_run {
@@ -948,6 +1087,7 @@ impl<'a> Runner<'a> {
         }
         self.log.push(serde_json::json!({"t":"hermes","killed":true,"gateway":gateway,"desktopPath":desktop}));
         self.state.hermes = HermesState { killed: true, desktop_path: desktop, gateway };
+        self.checkpoint();
     }
 
     fn phase_apps(&mut self) {
@@ -973,6 +1113,7 @@ impl<'a> Runner<'a> {
             }
         }
         self.log.append(serde_json::json!({"t":"state","kind":"apps"}));
+        self.checkpoint();
     }
 
     fn phase_services(&mut self) {
@@ -1026,6 +1167,7 @@ impl<'a> Runner<'a> {
                 if !self.state.services.iter().any(|x| x == &s.name) {
                     self.state.services.push(s.name.clone());
                 }
+                self.checkpoint();
                 stopped.push(s.name.clone());
                 self.stopped_svcs += 1;
             } else {
@@ -1057,6 +1199,7 @@ impl<'a> Runner<'a> {
             }
         }
         self.state.bench = true;
+        self.checkpoint();
     }
 
     fn phase_second_pass(&mut self) {
@@ -1098,7 +1241,9 @@ pub struct Summary {
     pub admin: bool,
 }
 
-pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(Ev)) -> Summary {
+pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(Ev)) -> Result<Summary, String> {
+    // un solo run/ripristino alla volta, anche fra GUI e CLI
+    let _lock = if dry_run { None } else { Some(crate::lock::Lock::acquire()?) };
     let t0 = Instant::now();
     cb(Ev { phase: "init".into(), pct: 1, current: "Scansione processi...".into(), elapsed: 0, line: Some("Avvio scansione processi...".into()) });
     let snap0 = snapshot();
@@ -1124,6 +1269,7 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(E
         log,
         chain: Runner::self_chain(&snap0),
         dead: HashSet::new(),
+        save_err: false,
     };
     let is_admin = sys::is_admin();
     r.log.push(serde_json::json!({"t":"admin","admin":is_admin}));
@@ -1157,11 +1303,11 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(E
     }));
     if !dry_run {
         r.state.active = true;
-        save_state(&r.state);
+        r.checkpoint();
     }
     r.log.flush();
     r.emit("done", 100, "Completato");
-    Summary {
+    Ok(Summary {
         mode: if r.bench() { "bench".into() } else { "gaming".into() },
         dry_run,
         before_count: before.count,
@@ -1175,7 +1321,7 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(E
         log_path,
         survivors,
         admin: is_admin,
-    }
+    })
 }
 
 // ---------------------------------------------------------------------------
@@ -1192,6 +1338,10 @@ pub struct RestoreOutcome {
     pub hermes: Vec<String>,
     pub docker: bool,
     pub elapsed_s: u64,
+    /// true se qualcosa non e' stato ripristinato: lo stato resta attivo per riprovare
+    pub partial: bool,
+    /// voci ancora da ripristinare (servizi, app, hermes, docker)
+    pub remaining: Vec<String>,
 }
 
 fn running_names() -> Vec<String> {
@@ -1214,18 +1364,64 @@ fn strip_args(cmd: &str, path: &str) -> String {
     String::new()
 }
 
-pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> RestoreOutcome {
+/// Controlli su una voce di stato prima di riavviarla: percorso assoluto, esistente,
+/// eseguibile, fuori dalle cartelle di sistema/temporanee.
+fn app_entry_check(a: &AppEntry) -> Result<(), &'static str> {
+    let p = a.path.trim();
+    if p.is_empty() {
+        return Err("percorso vuoto");
+    }
+    if p.len() > 260 {
+        return Err("percorso troppo lungo");
+    }
+    let path = Path::new(p);
+    if !path.is_absolute() {
+        return Err("percorso non assoluto");
+    }
+    let low = p.to_lowercase();
+    if !low.ends_with(".exe") {
+        return Err("non e' un eseguibile");
+    }
+    if low.contains("\\temp\\") || low.contains("\\tmp\\") {
+        return Err("cartella temporanea");
+    }
+    if low.starts_with("c:\\windows\\") {
+        return Err("cartella di sistema");
+    }
+    if low.contains("\\appdata\\local\\hermes\\") {
+        return Err("Hermes (gestito a parte)");
+    }
+    if rules::NO_RESTART.contains(&a.name.as_str()) {
+        return Err("escluso dal ripristino");
+    }
+    if !path.exists() {
+        return Err("file non trovato");
+    }
+    Ok(())
+}
+
+pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> Result<RestoreOutcome, String> {
+    let _lock = if dry_run { None } else { Some(crate::lock::Lock::acquire()?) };
     let t0 = Instant::now();
     let mut out = RestoreOutcome { dry_run, ..Default::default() };
     let mut log = Log::new(if dry_run { "restore-dryrun" } else { "restore" }, true);
-    let st = load_state();
+    let st = match try_load_state() {
+        Ok(s) => s,
+        Err(e) => {
+            log.push(serde_json::json!({"t":"restore-abort","error":e}));
+            log.flush();
+            return Err(e);
+        }
+    };
     log.push(serde_json::json!({"t":"restore-start","dryrun":dry_run,"source":if st.active {"state.json"} else {"none"}}));
     if !st.active {
         out.source = "nessuno stato attivo".into();
-        return out;
+        log.flush();
+        return Ok(out);
     }
     out.source = format!("state.json (dal {})", st.since);
     let names = running_names();
+    let mut still_stopped: Vec<String> = Vec::new();
     // servizi
     let total = st.services.len().max(1) as u32;
     for (i, name) in st.services.iter().enumerate() {
@@ -1256,31 +1452,30 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> RestoreOutcome {
         } else {
             let stype = sys::service_start_type(name);
             if stype == 3 {
+                // avvio su richiesta: non deve restare acceso, e' normale
                 out.services_warn.push(format!("{} (parte su richiesta)", name));
             } else {
                 out.services_warn.push(format!("{} (ancora fermo)", name));
+                still_stopped.push(name.clone());
             }
         }
     }
     // app
     let mut seen: HashSet<String> = HashSet::new();
+    let mut failed_apps: Vec<AppEntry> = Vec::new();
     for a in &st.apps {
-        if a.path.is_empty() || seen.contains(&a.path.to_lowercase()) {
+        let low = a.path.trim().to_lowercase();
+        if low.is_empty() || seen.contains(&low) {
             continue;
         }
-        seen.insert(a.path.to_lowercase());
-        let low = a.path.to_lowercase();
-        if low.starts_with("c:\\windows\\") || low.contains("\\appdata\\local\\hermes\\") {
-            continue;
-        }
-        if rules::NO_RESTART.contains(&a.name.as_str()) {
-            continue;
-        }
-        if !std::path::Path::new(&a.path).exists() {
+        seen.insert(low.clone());
+        if let Err(reason) = app_entry_check(a) {
+            log.push(serde_json::json!({"t":"app","name":a.name,"path":a.path,"skip":reason}));
+            out.skipped.push(format!("{} ({})", a.name, reason));
             continue;
         }
         let stem = norm(
-            std::path::Path::new(&a.path)
+            Path::new(&a.path)
                 .file_stem()
                 .map(|x| x.to_string_lossy().to_string())
                 .unwrap_or_default()
@@ -1299,19 +1494,25 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> RestoreOutcome {
         log.push(serde_json::json!({"t":"app","name":a.name,"path":a.path,"ok":started}));
         if started {
             out.apps.push(a.name.clone());
+        } else {
+            failed_apps.push(a.clone());
         }
     }
     // docker
+    let mut docker_failed = false;
     if st.docker {
         let exe = docker_exe();
-        if std::path::Path::new(&exe).exists() {
+        if Path::new(&exe).exists() {
             out.docker = true;
-            if !dry_run {
-                sys::launch_unelevated(&exe, "");
+            if !dry_run && !sys::launch_unelevated(&exe, "") {
+                docker_failed = true;
             }
+        } else {
+            out.skipped.push("Docker Desktop (non installato)".into());
         }
     }
     // hermes
+    let mut hermes_failed = false;
     let snap = snapshot();
     let gw_up = snap.iter().any(|p| p.cmd.contains("hermes_cli.main gateway"));
     if st.hermes.killed {
@@ -1324,11 +1525,14 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> RestoreOutcome {
             out.hermes.push("gateway".into());
             if !dry_run {
                 // wscript ha bisogno di un argomento (lo script): percorso assoluto, niente shell
-                sys::launch_unelevated(&sys::sys_file("wscript.exe"), &format!("\"{}\"", vbs.to_string_lossy()));
+                let ok = sys::launch_unelevated(&sys::sys_file("wscript.exe"), &format!("\"{}\"", vbs.to_string_lossy()));
+                if !ok {
+                    hermes_failed = true;
+                }
                 std::thread::sleep(Duration::from_secs(3));
             }
         }
-        let desktop = if !st.hermes.desktop_path.is_empty() && std::path::Path::new(&st.hermes.desktop_path).exists() {
+        let desktop = if !st.hermes.desktop_path.is_empty() && Path::new(&st.hermes.desktop_path).exists() {
             st.hermes.desktop_path.clone()
         } else {
             PathBuf::from(std::env::var("LOCALAPPDATA").unwrap_or_default())
@@ -1337,23 +1541,55 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> RestoreOutcome {
                 .to_string()
         };
         let desktop_up = names.contains(&"hermes".to_string());
-        if !desktop_up && std::path::Path::new(&desktop).exists() {
+        if !desktop_up && Path::new(&desktop).exists() {
             out.hermes.push("desktop".into());
-            if !dry_run {
-                sys::launch_unelevated(&desktop, "");
+            if !dry_run && !sys::launch_unelevated(&desktop, "") {
+                hermes_failed = true;
             }
         }
     }
     out.elapsed_s = t0.elapsed().as_secs();
-    log.push(serde_json::json!({"t":"restore-end","ok":out.services_ok.len(),"warn":out.services_warn.len(),"apps":out.apps.len(),"elapsed":out.elapsed_s}));
+    out.remaining = still_stopped.clone();
+    out.remaining.extend(failed_apps.iter().map(|a| a.name.clone()));
+    if hermes_failed {
+        out.remaining.push("hermes".into());
+    }
+    if docker_failed {
+        out.remaining.push("docker".into());
+    }
+    out.partial = !out.remaining.is_empty();
+    log.push(serde_json::json!({"t":"restore-end","ok":out.services_ok.len(),"warn":out.services_warn.len(),"apps":out.apps.len(),"elapsed":out.elapsed_s,"partial":out.partial,"remaining":out.remaining}));
     log.flush();
     if !dry_run {
         let mut done = st.clone();
-        done.active = false;
-        save_state(&done);
-        let _ = cb(Ev { phase: "restore".into(), pct: 100, current: "Ripristino completato".into(), elapsed: out.elapsed_s, line: None });
+        if out.partial {
+            // qualcosa non e' riuscito: lo stato resta attivo con SOLO le voci mancanti
+            done.services = still_stopped;
+            done.apps = failed_apps;
+            done.hermes = if hermes_failed { st.hermes.clone() } else { HermesState::default() };
+            done.docker = st.docker && docker_failed;
+            done.wsl = false;
+            done.active = true;
+        } else {
+            done.active = false;
+            done.services.clear();
+            done.apps.clear();
+            done.docker = false;
+            done.wsl = false;
+            done.hermes = HermesState::default();
+            done.bench = false;
+        }
+        if let Err(e) = save_state(&done) {
+            log.push(serde_json::json!({"t":"state-fail","error":e}));
+        }
+        let msg = if out.partial {
+            format!("Ripristino parziale: {}", out.remaining.join(", "))
+        } else {
+            "Ripristino completato".into()
+        };
+        let _ = cb(Ev { phase: "restore".into(), pct: 100, current: msg, elapsed: out.elapsed_s, line: None });
     }
-    out
+    Ok(out)
 }
 
 pub fn latest_run_log() -> Option<PathBuf> {
@@ -1424,9 +1660,105 @@ mod tests {
         ];
         let rej = sanitize_config(&mut c);
         assert!(rej.iter().any(|x| x == "lsass"));
+        // explorer (HARD_DENY) scartato da extra_kill
+        let mut c2 = cfg();
+        c2.extra_kill = vec!["explorer".into()];
+        let r2 = sanitize_config(&mut c2);
+        assert!(c2.extra_kill.is_empty());
+        assert!(r2.iter().any(|x| x == "explorer"));
         assert!(c.extra_kill.is_empty());
         assert_eq!(c.extra_keep, vec!["obs64".to_string()]);
         assert_eq!(c.chips.len(), 1);
         assert_eq!(c.chips[0].action, "keep");
     }
+
+    #[test]
+    fn write_atomic_lascia_bak_e_sostituisce() {
+        let dir = std::env::temp_dir().join(format!("einherjar-test-{}", std::process::id()));
+        let _ = fs::create_dir_all(&dir);
+        let f = dir.join("prova.json");
+        write_atomic(&f, "{\"v\":1}").unwrap();
+        assert_eq!(fs::read_to_string(&f).unwrap(), "{\"v\":1}");
+        write_atomic(&f, "{\"v\":2}").unwrap();
+        assert_eq!(fs::read_to_string(&f).unwrap(), "{\"v\":2}");
+        assert_eq!(fs::read_to_string(dir.join("prova.json.bak")).unwrap(), "{\"v\":1}");
+        assert!(!dir.join("prova.json.tmp").exists());
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn sanitize_limiti_e_caratteri() {
+        let mut c = cfg();
+        // nome troppo lungo / caratteri strani / servizio non valido
+        c.extra_kill = vec!["a".repeat(200), "obs;calc".into(), "obs64".into()];
+        c.extra_keep_svc = vec!["SysMain".into(), "X".into(), "bad name".into(), "sysmain".into()];
+        c.extra_bench = vec!["obs64".into(), "hwinfo64".into(), "hwinfo64".into()];
+        c.extra_keep = vec!["obs64".into()];
+        c.lang = "de".into();
+        let _ = sanitize_config(&mut c);
+        assert_eq!(c.extra_kill, Vec::<String>::new(), "obs64 e' in keep e vince");
+        assert_eq!(c.extra_keep_svc, vec!["sysmain".to_string()]);
+        assert_eq!(c.extra_bench, vec!["hwinfo64".to_string()]);
+        assert_eq!(c.lang, "it");
+        // troppi nomi: taglia a MAX_NAMES
+        let mut c2 = cfg();
+        c2.extra_kill = (0..500).map(|i| format!("app{}", i)).collect();
+        sanitize_config(&mut c2);
+        assert_eq!(c2.extra_kill.len(), MAX_NAMES);
+        // chip con azione ignota scartata, azioni valide ammesse
+        let mut c3 = cfg();
+        c3.extra_kill = vec!["obs64".into()];
+        c3.extra_keep = vec!["hwinfo64".into()];
+        c3.chips = vec![
+            Chip { name: "obs64".into(), action: "kill".into() },
+            Chip { name: "hwinfo64".into(), action: "keep".into() },
+            Chip { name: "obs64".into(), action: "boh".into() },
+        ];
+        sanitize_config(&mut c3);
+        assert_eq!(c3.chips.len(), 2);
+        assert!(c3.chips.iter().all(|x| x.action == "kill" || x.action == "keep"));
+    }
+
+    #[test]
+    fn voci_di_stato_non_valide_scartate() {
+        let mut a = AppEntry { name: "x".into(), path: "relative\\x.exe".into(), cmd: String::new() };
+        assert!(app_entry_check(&a).is_err());
+        a.path = "C:\\Users\\kiwiv\\AppData\\Local\\Temp\\evil.exe".into();
+        assert!(app_entry_check(&a).is_err());
+        a.path = "C:\\Windows\\System32\\notepad.exe".into();
+        assert!(app_entry_check(&a).is_err());
+        a.path = "C:\\Program Files\\Sicuro\\programma.pif".into();
+        assert!(app_entry_check(&a).is_err());
+        a.name = "msedgewebview2".into();
+        a.path = "C:\\Program Files (x86)\\Microsoft\\EdgeWebView\\Application\\120\\msedgewebview2.exe".into();
+        assert!(rules::NO_RESTART.contains(&"msedgewebview2")); // escluso per lista
+        assert!(app_entry_check(&a).is_err());
+    }
+
+    #[test]
+    fn deny_semantica_utility_vs_critici() {
+        // utility di monitoraggio: protette di default, chiudibili se l'utente lo chiede
+        let c = cfg();
+        assert!(is_denied("hwinfo64", &c, false));
+        assert!(is_denied("rtss", &c, false));
+        let mut c2 = cfg();
+        c2.extra_kill = vec!["rtss".into(), "msiafterburner".into()];
+        assert!(!is_denied("rtss", &c2, false), "extra_kill esplicito deve chiudere RTSS");
+        // in Bench i strumenti marcati Bench si chiudono anche senza extra_kill
+        assert!(!is_denied("hwinfo64", &c, true));
+        assert!(!is_denied("rtss", &c2, true));
+        // critici: niente da fare
+        let mut c3 = cfg();
+        c3.extra_kill = vec!["explorer".into(), "msmpeng".into(), "cua-driver".into()];
+        for n in ["explorer", "msmpeng", "cua-driver"] {
+            assert!(is_denied(n, &c3, false), "{} non deve essere chiudibile", n);
+            assert!(is_denied(n, &c3, true), "{} non deve essere chiudibile in bench", n);
+        }
+        // extra_bench puo' contenere strumenti in DENY_NAMES
+        let mut c4 = cfg();
+        c4.extra_bench = vec!["hwinfo64".into(), "explorer".into()];
+        sanitize_config(&mut c4);
+        assert_eq!(c4.extra_bench, vec!["hwinfo64".to_string()]);
+    }
+
 }

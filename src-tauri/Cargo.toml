@@ -1,6 +1,6 @@
 [package]
 name = "einherjar"
-version = "0.10.1"
+version = "0.11.0"
 edition = "2021"
 description = "Einherjar - Gaming Mode (portable)"
 
@@ -13,6 +13,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysinfo = "0.33"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
+minisign-verify = "0.3.2"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = [

@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod engine;
+mod lock;
 mod preset;
 mod rules;
 mod sys;
@@ -60,17 +61,17 @@ async fn system_state() -> SysState {
 }
 
 #[tauri::command]
-fn get_config() -> Config {
-    engine::load_config()
+fn get_config() -> Result<Config, String> {
+    // Err solo se config.json esiste ma e' illeggibile (copia in config.json.bak)
+    engine::try_load_config()
 }
 
 #[tauri::command]
-fn set_config(cfg: Config) -> Config {
+fn set_config(cfg: Config) -> Result<Config, String> {
     let mut c = cfg;
-    c.lang = if c.lang.to_lowercase().starts_with("en") { "en".into() } else { "it".into() };
     engine::sanitize_config(&mut c);
-    engine::save_config(&c);
-    c
+    engine::save_config(&c)?;
+    Ok(c)
 }
 
 #[tauri::command]
@@ -87,8 +88,8 @@ async fn classify() -> Vec<ClassRow> {
 // finestra continua a ridisegnarsi mentre il motore lavora (altrimenti WebView2
 // va in finestra bianca fino a fine esecuzione).
 #[tauri::command]
-async fn run_mode(app: tauri::AppHandle, mode: String, dry_run: bool) -> Summary {
-    let cfg = engine::load_config();
+async fn run_mode(app: tauri::AppHandle, mode: String, dry_run: bool) -> Result<Summary, String> {
+    let cfg = engine::try_load_config()?;
     let m = if mode == "bench" { Mode::Bench } else { Mode::Gaming };
     tauri::async_runtime::spawn_blocking(move || {
         let a = app.clone();
@@ -98,11 +99,11 @@ async fn run_mode(app: tauri::AppHandle, mode: String, dry_run: bool) -> Summary
         engine::run(m, &cfg.flags, &cfg, dry_run, &cb)
     })
     .await
-    .unwrap_or_default()
+    .map_err(|e| format!("thread: {}", e))?
 }
 
 #[tauri::command]
-async fn restore_now(app: tauri::AppHandle, dry_run: bool) -> RestoreOutcome {
+async fn restore_now(app: tauri::AppHandle, dry_run: bool) -> Result<RestoreOutcome, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let a = app.clone();
         let cb = move |ev: Ev| {
@@ -111,7 +112,7 @@ async fn restore_now(app: tauri::AppHandle, dry_run: bool) -> RestoreOutcome {
         engine::restore(dry_run, &cb)
     })
     .await
-    .unwrap_or_default()
+    .map_err(|e| format!("thread: {}", e))?
 }
 
 #[tauri::command]
@@ -308,7 +309,13 @@ fn cli_run(mode: Mode, args: &[String]) -> i32 {
             con_print(&format!("[{:>3}%] {} ({}) {}\n", ev.pct, ev.phase, ev.elapsed, ev.current));
         }
     };
-    let s = engine::run(mode, &flags, &cfg, dry, &cb);
+    let s = match engine::run(mode, &flags, &cfg, dry, &cb) {
+        Ok(s) => s,
+        Err(e) => {
+            con_print(&format!("errore: {}\n", e));
+            return if e.contains("in corso") || e.contains("lock") { 3 } else { 1 };
+        }
+    };
     if json {
         con_print(&(serde_json::to_string_pretty(&s).unwrap_or_default() + "\n"));
     } else {
@@ -333,13 +340,19 @@ fn cli_restore(args: &[String]) -> i32 {
             con_print(&format!("{}\n", line));
         }
     };
-    let o = engine::restore(dry, &cb);
+    let o = match engine::restore(dry, &cb) {
+        Ok(o) => o,
+        Err(e) => {
+            con_print(&format!("errore: {}\n", e));
+            return if e.contains("in corso") || e.contains("lock") { 3 } else { 1 };
+        }
+    };
     if json {
         con_print(&(serde_json::to_string_pretty(&o).unwrap_or_default() + "\n"));
     } else {
         con_print(&format!(
             "Ripristino {} - fonte: {}\nServizi ok: {}\nServizi warn: {}\nApp riaperte: {}\nSaltate: {}\nHermes: {}\nDocker: {}\nTempo: {}s\n",
-            if dry { "DRY-RUN" } else { "fatto" },
+            if dry { "DRY-RUN" } else if o.partial { "PARZIALE" } else { "fatto" },
             o.source,
             o.services_ok.len(),
             o.services_warn.join(", "),
@@ -349,8 +362,56 @@ fn cli_restore(args: &[String]) -> i32 {
             o.docker,
             o.elapsed_s
         ));
+        if o.partial {
+            con_print(&format!("Da riprovare: {}\n", o.remaining.join(", ")));
+        }
     }
-    0
+    if dry {
+        0
+    } else if o.partial {
+        5
+    } else {
+        0
+    }
+}
+
+/// einherjar.exe verify <file> [-x firma.minisig] — controlla la firma minisign di un file.
+fn cli_verify(args: &[String]) -> i32 {
+    let file = match args.get(1) {
+        Some(f) if !f.starts_with('-') => f.clone(),
+        _ => {
+            con_print("uso: einherjar.exe verify <file> [-x firma.minisig]\n");
+            return 2;
+        }
+    };
+    let sig_path = match args.windows(2).find(|w| w[0] == "-x").map(|w| w[1].clone()) {
+        Some(s) => s,
+        None => format!("{}.minisig", file),
+    };
+    let data = match fs::read(&file) {
+        Ok(d) => d,
+        Err(e) => {
+            con_print(&format!("lettura {}: {}\n", file, e));
+            return 1;
+        }
+    };
+    let sig = match fs::read_to_string(&sig_path) {
+        Ok(s) => s,
+        Err(e) => {
+            con_print(&format!("lettura firma {}: {}\n", sig_path, e));
+            return 1;
+        }
+    };
+    match update::verify_signature(&data, &sig) {
+        Ok(()) => {
+            con_print(&format!("firma valida: {}\n", file));
+            0
+        }
+        Err(e) => {
+            con_print(&format!("firma NON valida: {}\n", e));
+            1
+        }
+    }
 }
 
 fn cli_audit(args: &[String]) -> i32 {
@@ -449,6 +510,9 @@ fn main() {
             };
             con_print(&out);
             std::process::exit(0);
+        }
+        "verify" => {
+            std::process::exit(cli_verify(&args));
         }
         "check-update" => {
             let info = update::check();

@@ -45,7 +45,7 @@ const I18N = {
     svcSearchPh: "Cerca servizio...", tipSvcSearch: "Filtra i servizi per nome", tipRefreshSvc: "Rilegge l'elenco dei servizi",
     obDefaultsNote: "Sono già marcati dalle liste integrate: {n} programmi (classe Chiudi) e {m} servizi di Windows vengono spenti da Kill 'em All senza fare nulla. Li trovi in Advanced; i servizi si tolgono uno per uno dal pannello Servizi.",
     resBefore: "Processi prima", resAfter: "Processi dopo", resKilled: "Chiusi", resSvc: "Servizi fermi",
-    resFreed: "Memoria liberata", resTime: "Tempo", resFree: "RAM libera prima → dopo",
+    resFreed: "Memoria liberata", resTime: "Tempo", resPartial: "Ripristino parziale — da riprovare:", resFree: "RAM libera prima → dopo",
     resNoAdmin: "Senza diritti di amministratore: i servizi di Windows NON sono stati fermati. Usa «Riavvia come amministratore» in alto e rilancia.", dryNote: "DRY-RUN: nessuna azione eseguita",
     restoredOk: "Ripristino completato", restoredApps: "App riaperte", restoredSvc: "Servizi riavviati",
     logPath: "Log",
@@ -138,7 +138,7 @@ const I18N = {
     svcSearchPh: "Search service...", tipSvcSearch: "Filter services by name", tipRefreshSvc: "Re-read the service list",
     obDefaultsNote: "Built-in lists already mark: {n} programs (Close class) and {m} Windows services are stopped by Kill 'em All with no action needed. You find them in Advanced; services can be removed one by one from the Services panel.",
     resBefore: "Processes before", resAfter: "Processes after", resKilled: "Closed", resSvc: "Services stopped",
-    resFreed: "Memory freed", resTime: "Time", resFree: "Free RAM before → after",
+    resFreed: "Memory freed", resTime: "Time", resPartial: "Partial restore — still to retry:", resFree: "Free RAM before → after",
     resNoAdmin: "No administrator rights: Windows services were NOT stopped. Use «Restart as administrator» at the top and run again.", dryNote: "DRY-RUN: nothing was executed",
     restoredOk: "Restore completed", restoredApps: "Apps reopened", restoredSvc: "Services restarted",
     logPath: "Log",
@@ -232,7 +232,9 @@ function renderBanner() {
   if (!card || !meta) return;
   card.classList.toggle("pending", on);
   // la card diventa essa stessa il ripristino: niente banner duplicato
-  meta.textContent = on ? (tr("pendingShort") + " " + (sys.state_since || "").slice(0, 16).replace("T", " ")) : "";
+  if (on) meta.textContent = tr("pendingShort") + " " + (sys.state_since || "").slice(0, 16).replace("T", " ");
+  else if (bootWarn) meta.textContent = bootWarn;
+  else meta.textContent = "";
 }
 
 function flagDefaults() {
@@ -778,6 +780,8 @@ einherjar.exe --version</pre>
       <li>Servizi non fermati (<code>svc-skip</code> / <code>svc-fail</code>) = manca l'amministratore → «Riavvia come amministratore».</li>
       <li><b>Apollo / Sunshine</b> che non si chiude: l'host è <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (servizio <code>ApolloService</code>). Gira come SYSTEM, quindi serve l'amministratore; con «Tieni Apollo/Sunshine» spento Einherjar ora li chiude tutti e tre (log <code>kill</code> / <code>svc</code>).</li>
       <li><code>kill-fail</code> nel log: il processo non si è lasciato chiudere (di solito di SYSTEM senza amministratore).</li>
+      <li><b>Aggiornamenti firmati</b>: ogni release è firmata con minisign; l'app verifica la firma prima di installare e torna all'exe precedente se il nuovo non parte. <code>einherjar.exe verify file.exe</code> per il controllo a mano.</li>
+      <li><b>Stato atomico e lock</b>: <code>state.json</code> viene scritto dopo ogni azione (con copia .bak); un lock impedisce due esecuzioni/ripristini insieme (GUI + CLI); un ripristino incompleto resta in sospeso con le sole voci mancanti.</li>
       <li><b>Processi protetti</b>: i processi di sistema e critici (system, smss, csrss, winlogon, services, lsass, svchost, dwm, einherjar…) non vengono mai toccati, nemmeno se scritti in una regola o in <code>extra_kill</code>; vengono ripuliti dalla configurazione.</li>
       <li><b>«Tieni aperto» vince</b> anche su Bench: un programma tenuto aperto non viene chiuso nemmeno da Bench 'em All.</li>
       <li><code>fdPHost</code>, <code>RmSvc</code> restano fermati/lì per dipendenze attive: innocuo, capita anche con lo script PowerShell.</li>
@@ -865,6 +869,8 @@ einherjar.exe --version</pre>
       <li>Services not stopped (<code>svc-skip</code> / <code>svc-fail</code>) = missing administrator → «Restart as administrator».</li>
       <li><b>Apollo / Sunshine</b> not closing: the host is <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (service <code>ApolloService</code>). It runs as SYSTEM, so it needs administrator; with «Keep Apollo/Sunshine» off Einherjar now kills all three (log <code>kill</code> / <code>svc</code>).</li>
       <li><code>kill-fail</code> in the log: the process refused to close (usually SYSTEM-owned without administrator).</li>
+      <li><b>Signed updates</b>: every release is signed with minisign; the app verifies the signature before installing and rolls back to the previous exe if the new one does not start. <code>einherjar.exe verify file.exe</code> checks by hand.</li>
+      <li><b>Atomic state &amp; lock</b>: <code>state.json</code> is written after every action (.bak kept); a lock prevents two runs/restores at once (GUI + CLI); an incomplete restore stays pending with only the missing items.</li>
       <li><b>Protected processes</b>: system and critical processes (system, smss, csrss, winlogon, services, lsass, svchost, dwm, einherjar…) are never touched, even if written in a rule or in <code>extra_kill</code>; they are cleaned out of the config.</li>
       <li><b>"Keep open" wins</b> over Bench: a program kept open is never closed by Bench 'em All either.</li>
       <li><code>fdPHost</code>, <code>RmSvc</code> may stay due to active dependencies: harmless.</li>
@@ -1021,7 +1027,13 @@ async function doRun(mode) {
     finishBar(lang === "it" ? "fatto" : "done");
     renderResult();
     await refreshStats();
-  } catch (e) { pushLog("ERRORE: " + e); }
+  } catch (e) {
+    const msg = String((e && e.message) ? e.message : e);
+    pushLog("ERRORE: " + msg);
+    finishBar(lang === "it" ? "errore" : "error");
+    window.__lastResult = { kind: "error", data: { message: msg } };
+    renderResult();
+  }
   setBusy(false);
   refreshRows(); refreshSvcs();
 }
@@ -1036,7 +1048,13 @@ async function doRestore() {
     finishBar(lang === "it" ? "fatto" : "done");
     renderResult();
     await refreshStats();
-  } catch (e) { pushLog("ERRORE: " + e); }
+  } catch (e) {
+    const msg = String((e && e.message) ? e.message : e);
+    pushLog("ERRORE: " + msg);
+    finishBar(lang === "it" ? "errore" : "error");
+    window.__lastResult = { kind: "error", data: { message: msg } };
+    renderResult();
+  }
   setBusy(false);
   refreshRows();
 }
@@ -1046,6 +1064,10 @@ function renderResult() {
   const r = window.__lastResult;
   if (!r) { box.classList.add("hidden"); return; }
   box.classList.remove("hidden");
+  if (r.kind === "error") {
+    box.innerHTML = `<div class="wide warnline">${escHtml(r.data.message || "")}</div>`;
+    return;
+  }
   if (r.kind === "run") {
     const s = r.data;
     box.innerHTML = `
@@ -1062,9 +1084,12 @@ function renderResult() {
       <div class="cell"><div class="k">${tr("restoredSvc")}</div><div class="v">${o.services_ok.length}</div></div>
       <div class="cell"><div class="k">${tr("restoredApps")}</div><div class="v">${o.apps.length}</div></div>
       <div class="cell"><div class="k">${tr("resTime")}</div><div class="v">${o.elapsed_s}s</div></div>
-      <div class="wide">${o.source}${o.services_warn.length ? " · warn: " + o.services_warn.join(", ") : ""}${o.hermes.length ? " · hermes: " + o.hermes.join(", ") : ""}</div>`;
+      <div class="wide">${escHtml(o.source)}${o.services_warn.length ? " · warn: " + escHtml(o.services_warn.join(", ")) : ""}${o.hermes.length ? " · hermes: " + escHtml(o.hermes.join(", ")) : ""}</div>
+      ${o.partial ? `<div class="wide warnline">${tr("resPartial")} ${escHtml((o.remaining || []).join(", "))}</div>` : ""}`;
   }
 }
+
+let bootWarn = "";
 
 // ---------------------------------------------------------------- AGGIORNAMENTI
 let upd = null, updAt = 0, updBusy = false;
@@ -1135,7 +1160,7 @@ function openUpdateModal() {
 
 async function boot() {
   try { cfg = await window.__TAURI__.core.invoke("get_config");
-    normalizeChips(); } catch (e) { cfg = null; }
+    normalizeChips(); } catch (e) { cfg = null; bootWarn = String((e && e.message) ? e.message : e); }
   if (!cfg) cfg = { lang: "it", flags: { keep_overlay: true, keep_hermes: false, keep_edge: false, kill_steam: false, keep_streaming: false }, extra_kill: [], extra_keep: [], extra_bench: [], chips: [], onboarded: true };
   cfg.extra_kill = cfg.extra_kill || []; cfg.extra_keep = cfg.extra_keep || []; cfg.extra_bench = cfg.extra_bench || []; cfg.extra_keep_svc = cfg.extra_keep_svc || []; cfg.chips = cfg.chips || [];
   lang = cfg.lang || "it";

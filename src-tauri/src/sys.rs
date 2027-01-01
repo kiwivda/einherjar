@@ -390,6 +390,23 @@ fn split_args(s: &str) -> Vec<String> {
     out
 }
 
+/// Vero se il processo esiste ancora (apribile con PROCESS_QUERY_LIMITED_INFORMATION).
+pub fn pid_alive(pid: u32) -> bool {
+    if pid == 0 {
+        return false;
+    }
+    unsafe {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            return false;
+        }
+        CloseHandle(h);
+        true
+    }
+}
+
 /// Cerca il PID di un processo per nome (senza distinzione maiuscole) nella sessione data.
 pub fn wts_find(name: &str, session: u32) -> Option<u32> {
     unsafe {

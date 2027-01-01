@@ -47,7 +47,7 @@ Fonti: `G:\Downloads\Einherjar_Analisi_e_Proposte_v0.10.0.md` (A), `Einherjar-V0
 8. `extra_keep` vince sempre su Bench (`is_denied`).
 9. Fase Hermes solo se Hermes è rilevato (albero di processo).
 
-### v0.11.0 — Stato transazionale, update robusto, config
+### v0.11.0 — Stato transazionale, update robusto, config — **FATTO** (firma minisign, rollback, stato atomico + checkpoint, ripristino parziale, lock GUI/CLI, config validata con Result, denylist a 3 livelli)
 1. `state.json`: salvataggio atomico (tmp + rename + `.bak`) e **dopo ogni azione**; restore parziale
    (`active` resta se ci sono voci fallite, `retry` idempotente, `AppEntry` validati: path assoluto, esistente, no temp).
 2. Update firmato end-to-end + rollback `.old` se il nuovo exe non parte.

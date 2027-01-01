@@ -95,3 +95,34 @@ pub const NEVER_KILL: &[&str] = &[
     "einherjar",
 ];
 
+/// Nomi critici che nemmeno extra_kill puo' chiudere (shell di Windows, sicurezza, il nostro
+/// strumento e l'app stessa). Le utility di monitoraggio (aquasuite, HWiNFO, RTSS, Afterburner,
+/// spacedesk, tailscale, NVIDIA, Discord, terminali) restano in DENY_NAMES: protette di default,
+/// ma l'utente puo' chiuderle esplicitamente con extra_kill.
+pub const HARD_DENY: &[&str] = &[
+    "explorer",
+    "shellhost",
+    "startmenuexperiencehost",
+    "shellexperiencehost",
+    "textinputhost",
+    "applicationframehost",
+    "ctfmon",
+    "runtimebroker",
+    "dllhost",
+    "taskhostw",
+    "conhost",
+    "searchprotocolhost",
+    "securityhealthsystray",
+    "securityhealthservice",
+    "msmpeng",
+    "nissrv",
+    "mpdefendercoreservice",
+    "smartscreen",
+    "defenderaiplatformhost",
+    "defendersessionhelper",
+    "cua-driver",
+    "xgamehelper",
+    "ipf_helper",
+    "telegramwidgethelper",
+    "einherjar",
+];

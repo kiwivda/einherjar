@@ -2,6 +2,34 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.11.0] — 2027-01-01
+
+Stato transazionale, aggiornamenti firmati, lock fra GUI e CLI, configurazione validata.
+- **Firma minisign obbligatoria**: `update::verify_signature` (crate `minisign-verify`, Ed25519 prehash) con la chiave
+  pubblica incorporata (`MINISIGN_PUBKEY`). L'update scarica `einherjar.exe` **e** `einherjar.exe.minisig`, rifiuta
+  release senza firma o con firma non valida, ri-verifica il file su disco prima di installarlo. Chiave privata fuori
+  dal repo (`%USERPROFILE%\.minisign\einherjar.key`). Nuovo comando `einherjar.exe verify <file> [-x firma]`.
+- **Rollback dell'aggiornamento**: lo script PowerShell salva `.old`, avvia il nuovo exe e, se esce subito (entro 8 s),
+  rimette `.old` al suo posto e riavvia il vecchio.
+- **`state.json` atomico e salvato dopo ogni azione**: `write_atomic` (copia `.bak`, tmp nella stessa cartella, rename);
+  checkpoint del motore dopo ogni chiusura/app, Docker, WSL, Hermes, servizio fermato, fine fase.
+- **Ripristino parziale**: se un servizio resta fermo o un'app non parte, lo stato resta attivo con **solo** le voci
+  mancanti (`RestoreOutcome.partial`, `.remaining`); nuovo tentativo idempotente (uscita CLI 5 = parziale).
+  `AppEntry` validati prima del riavvio: percorso assoluto, `.exe`, esistente, fuori da Temp, Windows, Hermes; le voci
+  scartate finiscono in `skipped` con il motivo.
+- **Lock globale**: `%LOCALAPPDATA%\Einherjar\run.lock` (pid + data) fra GUI e CLI per run e ripristino; se un altro
+  processo è vivo → `operazione gia' in corso (PID n)` (uscita CLI 3), lock orfano rimosso e riacquisito.
+- **Config validata e con errori**: `try_load_config`/`save_config`/`save_state` restituiscono `Result`; i comandi Tauri
+  `get_config`/`set_config`/`run_mode`/`restore_now` propagano l'errore (niente `unwrap_or_default`). `config.json`
+  illeggibile → copia in `config.json.bak` + avviso in UI; limiti: 200 nomi per lista, 80 caratteri, caratteri ammessi,
+  chip max 40 con azione solo `kill|keep`, servizi lowercase, `lang` solo `it|en`.
+- **Denylist a tre livelli** (corregge la 0.10.1): `NEVER_KILL` (sistema) e `HARD_DENY` (shell, sicurezza, Einherjar)
+  non sono scavalcabili da nulla; `extra_keep` vince sempre; in Bench i `BENCH_TARGETS`/`extra_bench` si chiudono anche
+  se in `DENY_NAMES`; `extra_kill` esplicito può chiudere le utility di monitoraggio (RTSS, Afterburner, HWiNFO…),
+  cosa che la 0.10.1 aveva bloccato per errore.
+- **Test**: 16 test unitari (`cargo test --release`) — inclusi vettore minisign valido/manomesso, lock, write_atomic,
+  limiti config, voci di stato non valide, semantica della denylist.
+
 ## [0.10.1] — 2027-01-01
 
 Hardening dopo la revisione di sicurezza di v0.10.0.
