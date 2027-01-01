@@ -2,6 +2,11 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [1.0.1] — 2027-01-01
+
+- Finestra principale: dimensione di apertura predefinita portata a **1039×895** (logica) — la misura a cui era
+  aperta la finestra sul PC dell'utente (client 1299×1119 px fisici a DPI 125%); prima 1000×720.
+
 ## [1.0.0] — 2027-01-01
 
 Prima 1.0: Streaming Guard, report RAM/VRAM, confronto fra corse Bench. (Per scelta: nessun profilo oltre Gaming/Bench e
