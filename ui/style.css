@@ -207,10 +207,15 @@ input:checked + .mj::before{content:"";position:absolute;left:50%;bottom:1px;wid
 .upd-note{font-size:11px;color:var(--muted);margin-top:8px}
 .upd-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}
 
-/* ---------- ICONE NEI PULSANTI ---------- */
-.card-ico{width:74px;height:74px;border-radius:12px;border:1px solid var(--gold-dim);object-fit:cover;display:block;margin-bottom:4px;box-shadow:0 6px 16px rgba(0,0,0,.55);transition:transform .15s ease,box-shadow .15s ease}
-.card:hover .card-ico{transform:translateY(-2px) scale(1.03)}
-.card.primary .card-ico{border-color:#5a1a1f;box-shadow:0 6px 16px rgba(0,0,0,.55),0 0 18px rgba(179,18,26,.35)}
+/* ---------- ARTE DI SFONDO NEI PULSANTI ---------- */
+.card{overflow:hidden}
+.card > :not(.card-art){position:relative;z-index:1}
+.card-art{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;border-radius:inherit}
+.card-art-bw,.card-art-color,.card-art-scrim{position:absolute;inset:0;background-size:cover;background-position:right center;background-repeat:no-repeat}
+.card-art-bw{filter:grayscale(1) contrast(1.08) brightness(.95);opacity:.72;-webkit-mask-image:linear-gradient(to right, transparent 2%, rgba(0,0,0,.55) 38%, rgba(0,0,0,.95) 100%);mask-image:linear-gradient(to right, transparent 2%, rgba(0,0,0,.55) 38%, rgba(0,0,0,.95) 100%)}
+.card-art-color{opacity:.88;-webkit-mask-image:linear-gradient(to right, transparent 54%, rgba(0,0,0,.7) 82%, rgba(0,0,0,1) 100%);mask-image:linear-gradient(to right, transparent 54%, rgba(0,0,0,.7) 82%, rgba(0,0,0,1) 100%)}
+.card-art-scrim{background:linear-gradient(90deg, rgba(20,16,17,.96) 0%, rgba(20,16,17,.86) 34%, rgba(20,16,17,.42) 66%, rgba(20,16,17,.06) 100%)}
+.card:hover .card-art-color{opacity:.95}
 .card .card-title{letter-spacing:.5px}
 #tabAdv{display:inline-flex;align-items:center;gap:6px}
 .btn.small.benchbtn.on{border-color:#7fb6ff;color:#9fc6ff;background:#101a26;box-shadow:0 0 8px rgba(127,182,255,.25)}

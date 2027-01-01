@@ -2,6 +2,17 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.5.0] — 2027-01-01
+
+- **Immagini di sfondo nei tre pulsanti**: le icone folklore non stanno più come riquadri ma come
+  **sfondo dei box** (`.card-art`): doppio strato sovrapposto — uno in bianco e nero e uno a colori —
+  con `mask-image` che va da trasparente a sinistra a visibile a destra; la versione a colori entra
+  solo nella metà destra, così la sfumatura passa da grigio a colori. Velatura scura sfumata per
+  mantenere leggibile titolo e sottotitolo; al passaggio del mouse la parte a colori si accende.
+- **Nuova immagine per Ripristino**: `ui/restore.webp` (gli einherjar risorgono all'alba davanti a
+  Valhalla, corvi in volo), generata in locale come le altre due (seed 8122).
+- README aggiornato e screenshot Easy rigenerato.
+
 ## [0.4.0] — 2027-01-01
 
 - **Bench 'em All** (era «Bench»): chiude quello che è marcato **Bench** — gli strumenti di misura

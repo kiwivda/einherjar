@@ -51,7 +51,10 @@ Le tre tavole:
   Docker Desktop e WSL compresi (con attesa dello spegnimento e dei vmmem).
 - **Bench 'em All** — come sopra, più i programmi marcati **Bench**: strumenti di misura integrati
   (Aquasuite, HWiNFO64, Afterburner/RTSS, PresentMon, GameInput) e quelli marcati da te in Advanced
-  (il pulsante `Bench` nella colonna Regola). I pulsanti hanno le due icone folklore (`ui/kill.webp`, `ui/bench.webp`).
+  (il pulsante `Bench` nella colonna Regola).
+- **Icone folklore di sfondo**: i tre pulsanti hanno un'illustrazione in stile woodcut (`ui/kill.webp`,
+  `ui/bench.webp`, `ui/restore.webp`) come sfondo, sfumata da sinistra (trasparente, bianco e nero) a destra
+  (visibile, a colori) con una velatura scura per lasciare leggibile il testo.
 - **Ripristino** — riavvia i servizi fermi e riapre le app chiuse, dallo stato salvato in
   `state.json`. Idempotente, con esito per voce.
 - **Dry run** — non tocca nulla, scrive solo il piano nel log.
