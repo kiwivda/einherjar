@@ -74,45 +74,67 @@
 
   <!-- ADVANCED -->
   <section id="viewAdv" class="hidden">
-    <div class="panel">
-      <div class="panel-title" data-i18n="flagsTitle">Interruttori</div>
-      <div class="flags">
-        <label class="chk" data-i18n-title="tipFOverlay"><input type="checkbox" id="fOverlay" /> <span data-i18n="fOverlay">Tieni NVIDIA Overlay</span></label>
-        <label class="chk" data-i18n-title="tipFHermes"><input type="checkbox" id="fHermes" /> <span data-i18n="fHermes">Tieni Hermes</span></label>
-        <label class="chk" data-i18n-title="tipFEdge"><input type="checkbox" id="fEdge" /> <span data-i18n="fEdge">Non chiudere Edge</span></label>
-        <label class="chk" data-i18n-title="tipFSteam"><input type="checkbox" id="fSteam" /> <span data-i18n="fSteam">Chiudi anche Steam</span></label>
-        <label class="chk" data-i18n-title="tipFStream"><input type="checkbox" id="fStream" /> <span data-i18n="fStream">Tieni Apollo/Sunshine</span></label>
+    <div class="subtabs row">
+      <button id="subProg" class="tab active" data-i18n="subProg" data-i18n-title="tipSubProg">Programmi</button>
+      <button id="subSvc" class="tab" data-i18n="subSvc" data-i18n-title="tipSubSvc">Servizi</button>
+      <span id="svcCount" class="muted subtab-info"></span>
+    </div>
+
+    <div id="advProg">
+      <div class="panel">
+        <div class="panel-title" data-i18n="flagsTitle">Azioni rapide</div>
+        <div class="flags">
+          <label class="chk" data-i18n-title="tipFOverlay"><input type="checkbox" id="fOverlay" /> <span data-i18n="fOverlay">Tieni NVIDIA Overlay</span></label>
+          <label class="chk" data-i18n-title="tipFHermes"><input type="checkbox" id="fHermes" /> <span data-i18n="fHermes">Tieni Hermes</span></label>
+          <label class="chk" data-i18n-title="tipFEdge"><input type="checkbox" id="fEdge" /> <span data-i18n="fEdge">Non chiudere Edge</span></label>
+          <label class="chk" data-i18n-title="tipFSteam"><input type="checkbox" id="fSteam" /> <span data-i18n="fSteam">Chiudi anche Steam</span></label>
+          <label class="chk" data-i18n-title="tipFStream"><input type="checkbox" id="fStream" /> <span data-i18n="fStream">Tieni Apollo/Sunshine</span></label>
+        </div>
+      </div>
+
+      <div class="row toolbar">
+        <input id="search" class="search" data-i18n-ph="searchPh" data-i18n-title="tipSearch" placeholder="Cerca processo..." />
+        <button id="btnRefresh" class="btn small" data-i18n="refresh" data-i18n-title="tipRefresh">Aggiorna</button>
+        <button id="btnOnboard" class="btn small" data-i18n="rerunOnboard" data-i18n-title="tipOnboard">Ripercorri onboarding</button>
+        <span id="classCounts" class="chips"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th data-i18n="colName">Nome</th>
+              <th data-i18n="colClass">Classe</th>
+              <th class="num" data-i18n="colProc">Proc</th>
+              <th class="num" data-i18n="colMb">MB</th>
+              <th data-i18n="colPath">Percorso</th>
+              <th data-i18n="colAction">Regola</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
       </div>
     </div>
 
-    <div class="panel">
-      <div class="panel-title" data-i18n="svcTitle">Servizi di Windows</div>
-      <div id="svcList" class="svc-list"></div>
-      <p class="svc-hint muted" data-i18n="svcHint">Clic per non fermare un servizio: resta attivo.</p>
-    </div>
-
-    <div class="row toolbar">
-      <input id="search" class="search" data-i18n-ph="searchPh" data-i18n-title="tipSearch" placeholder="Cerca processo..." />
-      <button id="btnRefresh" class="btn small" data-i18n="refresh" data-i18n-title="tipRefresh">Aggiorna</button>
-      <button id="btnOnboard" class="btn small" data-i18n="rerunOnboard" data-i18n-title="tipOnboard">Ripercorri onboarding</button>
-      <span id="svcCount" class="muted"></span>
-      <span id="classCounts" class="chips"></span>
-    </div>
-
-    <div class="table-wrap">
-      <table class="tbl">
-        <thead>
-          <tr>
-            <th data-i18n="colName">Nome</th>
-            <th data-i18n="colClass">Classe</th>
-            <th class="num" data-i18n="colProc">Proc</th>
-            <th class="num" data-i18n="colMb">MB</th>
-            <th data-i18n="colPath">Percorso</th>
-            <th data-i18n="colAction">Regola</th>
-          </tr>
-        </thead>
-        <tbody id="tbody"></tbody>
-      </table>
+    <div id="advSvc" class="hidden">
+      <div class="row toolbar">
+        <input id="svcSearch" class="search" data-i18n-ph="svcSearchPh" data-i18n-title="tipSvcSearch" placeholder="Cerca servizio..." />
+        <button id="btnSvcRefresh" class="btn small" data-i18n="refresh" data-i18n-title="tipRefreshSvc">Aggiorna</button>
+        <span id="svcKeptCount" class="muted"></span>
+      </div>
+      <div class="table-wrap">
+        <table class="tbl">
+          <thead>
+            <tr>
+              <th data-i18n="colSvcName">Servizio</th>
+              <th data-i18n="colSvcDisplay">Descrizione</th>
+              <th data-i18n="colSvcState">Stato</th>
+              <th data-i18n="colAction">Regola</th>
+            </tr>
+          </thead>
+          <tbody id="svcTbody"></tbody>
+        </table>
+      </div>
     </div>
   </section>
 

@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod engine;
+mod preset;
 mod rules;
 mod sys;
 mod update;
@@ -115,6 +116,16 @@ async fn restore_now(app: tauri::AppHandle, dry_run: bool) -> RestoreOutcome {
 #[tauri::command]
 fn relaunch_admin() -> bool {
     sys::relaunch_admin()
+}
+
+#[tauri::command]
+async fn service_table() -> Vec<engine::SvcRow> {
+    tauri::async_runtime::spawn_blocking(|| {
+        let cfg = engine::load_config();
+        engine::service_rows(&cfg)
+    })
+    .await
+    .unwrap_or_default()
 }
 
 #[tauri::command]
@@ -396,6 +407,7 @@ fn main() {
             restore_now,
             relaunch_admin,
             service_plan,
+            service_table,
             state_info,
             check_update,
             apply_update,

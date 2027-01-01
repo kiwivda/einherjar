@@ -2,6 +2,22 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.7.0] — 2027-01-01
+
+- **Advanced a due linguette: Programmi · Servizi**. La tabella dei servizi di Windows sostituisce il
+  pannello a chip: colonne Servizio · Descrizione · Stato (in esecuzione / fermo) · Regola
+  (`Ferma` predefinito, `Tieni attivo` → `extra_keep_svc`, cerchio `↺`), ricerca, badge Bench per i
+  servizi solo-Bench, contatore «servizi da fermare: N · K tenuti attivi». Nuovo comando Tauri
+  `service_table` (`engine::service_rows`).
+- **Preset sicuro esteso** (`src-tauri/src/preset.rs`, non tocca `rules.rs`):
+  `SAFE_APPS` — Teams, Skype, Slack, Zoom, Cortana/SearchApp, YourPhone, PeopleExperienceHost,
+  aggiornatori Adobe/Acrobat/iTunes/Java, Office Click-to-Run, Dropbox/Google Drive, giochi
+  preinstallati e app Xbox di contorno; `SAFE_SERVICES` — SysMain, Fax, WalletService, RemoteRegistry,
+  TermService/SessionEnv/UmRdpService, TabletInputService, wisvc, SCPolicySvc, ScDeviceEnum, WPCSvc,
+  sensori, workfolderssvc, MSiSCSI, seclogon, WpnService, WpnUserSvc*, BcastDVRUserService*.
+  Sul PC di Andrea i servizi fermati passano da 47 a 49.
+- Help in-app, `MANUAL.md`, `README` (nuovo screenshot della linguetta Servizi) aggiornati.
+
 ## [0.6.0] — 2027-01-01
 
 - **Preset già attivo al primo avvio**: le liste integrate marcano già i programmi

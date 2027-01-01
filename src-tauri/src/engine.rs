@@ -236,8 +236,22 @@ pub fn app_conditional(name: &str) -> bool {
     matches!(name, "msedge" | "nvidia overlay" | "steam" | "sunshine" | "encoderserver")
 }
 
+/// Nome nella lista "chiudi" (motore .ps1 + preset sicuro).
+pub fn kill_list_has(name: &str) -> bool {
+    rules::KILL_APPS.contains(&name) || crate::preset::SAFE_APPS.contains(&name)
+}
+
+/// Pattern dei servizi da fermare (motore .ps1 + preset sicuro).
+pub fn stop_service_patterns() -> Vec<&'static str> {
+    let mut p: Vec<&'static str> = Vec::new();
+    p.extend(rules::STOP_SERVICES.iter());
+    p.extend(rules::STOP_SERVICES_EXTRA.iter());
+    p.extend(crate::preset::SAFE_SERVICES.iter());
+    p
+}
+
 pub fn app_target(name: &str, flags: &Flags, cfg: &Config) -> bool {
-    if rules::KILL_APPS.contains(&name) || cfg.extra_kill.iter().any(|x| x == name) {
+    if kill_list_has(name) || cfg.extra_kill.iter().any(|x| x == name) {
         return true;
     }
     match name {
@@ -313,7 +327,7 @@ pub fn class_of(name: &str, flags: &Flags, cfg: &Config) -> String {
     if rules::DENY_NAMES.contains(&name) {
         return "keep".into();
     }
-    if rules::KILL_APPS.contains(&name) {
+    if kill_list_has(name) {
         return "kill".into();
     }
     if app_conditional(name) {
@@ -374,9 +388,7 @@ fn group_rows(snap: &[ProcInfo], session: u32, flags: &Flags, cfg: &Config) -> V
 /// Nomi dei servizi che verrebbero fermati (per la UI / anteprima).
 pub fn service_plan(bench: bool, flags: &Flags) -> Vec<String> {
     let svcs = sys::enum_services();
-    let mut patterns: Vec<&str> = Vec::new();
-    patterns.extend(rules::STOP_SERVICES.iter());
-    patterns.extend(rules::STOP_SERVICES_EXTRA.iter());
+    let mut patterns: Vec<&str> = stop_service_patterns();
     if bench {
         patterns.extend(rules::BENCH_SERVICES.iter());
     }
@@ -395,6 +407,40 @@ pub fn service_plan(bench: bool, flags: &Flags) -> Vec<String> {
         }
         out.push(s.name.clone());
     }
+    out
+}
+
+// Tabella servizi per la scheda Advanced -> Servizi.
+#[derive(Clone, Serialize)]
+pub struct SvcRow {
+    pub name: String,
+    pub display: String,
+    pub running: bool,
+    pub kept: bool,
+    pub bench: bool,
+}
+
+pub fn service_rows(cfg: &Config) -> Vec<SvcRow> {
+    let pats = stop_service_patterns();
+    let mut out: Vec<SvcRow> = Vec::new();
+    for s in sys::enum_services().iter() {
+        let matched = pats.iter().any(|pat| rules::like(&s.name, pat) || rules::like(&s.display, pat));
+        if !matched {
+            continue;
+        }
+        let bench = rules::BENCH_SERVICES.iter().any(|x| x.eq_ignore_ascii_case(&s.name));
+        if !bench && rules::service_protected(&s.name.to_lowercase()) {
+            continue;
+        }
+        out.push(SvcRow {
+            name: s.name.clone(),
+            display: s.display.clone(),
+            running: s.running,
+            kept: cfg.extra_keep_svc.iter().any(|x| x.eq_ignore_ascii_case(&s.name)),
+            bench,
+        });
+    }
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
     out
 }
 
@@ -522,7 +568,7 @@ impl<'a> Runner<'a> {
 
     fn log_kill(&mut self, p: &ProcInfo, mode: &str) {
         let restart = restart_ok(&p.name, &p.exe)
-            && (rules::KILL_APPS.contains(&p.name.as_str())
+            && (kill_list_has(&p.name)
                 || self.cfg.extra_kill.iter().any(|x| x == &p.name)
                 || app_conditional(&p.name)
                 || is_bench_name(&p.name, &self.cfg));
@@ -773,9 +819,7 @@ impl<'a> Runner<'a> {
         let svcs = sys::enum_services();
         let running: Vec<&sys::SvcInfo> = svcs.iter().filter(|s| s.running).collect();
         let total = running.len().max(1) as u32;
-        let mut patterns: Vec<&str> = Vec::new();
-        patterns.extend(rules::STOP_SERVICES.iter());
-        patterns.extend(rules::STOP_SERVICES_EXTRA.iter());
+        let mut patterns: Vec<&str> = stop_service_patterns();
         if self.bench() {
             patterns.extend(rules::BENCH_SERVICES.iter());
         }

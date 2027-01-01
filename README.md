@@ -22,6 +22,10 @@ fra un *Kill 'em All* e un *Ripristino*.
 |---|---|
 | ![Storia](docs/screenshots/lore.webp) | ![Manuale](docs/screenshots/help.webp) |
 
+Linguetta **Servizi** di Advanced (tabella dei servizi di Windows):
+
+![Advanced Servizi](docs/screenshots/advanced_services.webp)
+
 Onboarding al primo avvio (scelta dei programmi in evidenza, oppure salto esplicito):
 
 ![Onboarding](docs/screenshots/onboarding.webp)
@@ -77,9 +81,11 @@ Le tre tavole:
 - **Aggiornamenti** — controllo all'avvio: pallino dorato sul numero di versione, popup con
   versione attuale / ultima release / note e pulsante «Aggiorna e riavvia» (scarica l'exe,
   sostituisce a processo chiuso, riavvia). Le impostazioni in `%APPDATA%\Einherjar` restano.
-- **Servizi di Windows** — pannello in Advanced con i servizi che Kill 'em All fermerebbe: clic per
-  tenerne uno attivo (`extra_keep_svc` nel config). Le liste integrate marcano già programmi e servizi
-  al primo avvio: non serve flaggare nulla.
+- **Servizi di Windows** — linguetta *Servizi* di Advanced: tabella (Servizio · Descrizione · Stato · Regola)
+  dei servizi che Kill 'em All fermerebbe; `Tieni attivo` li esclude (`extra_keep_svc` nel config).
+  Advanced ha due linguette: **Programmi** e **Servizi**. Il preset (`preset.rs`) aggiunge programmi
+  sicuri (Teams, Skype, Slack, Zoom, Cortana, Dropbox, Solitaire…) e servizi (SysMain, Fax, WpnService…)
+  alle liste del motore: nessuno deve flaggare nulla al primo avvio.
 - **Advanced** — pannello **Azioni rapide** (5 caselle Mjolnir: martello alto = spento, abbassato = attivo),
   tabella dei processi (Chiudi · Tieni aperto · Gestito · Chiudi per Bench · Nuovo; le condizionali mostrano
   lo stato dato dai chip), colonna **Regola** con Chiudi · Tieni aperto · Bench · ↺ reset, ricerca, servizi,

@@ -51,14 +51,21 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
 | Percorso | exe del processo |
 | Regola | quattro comandi per riga: `Chiudi` → nome in `extra_kill`; `Tieni aperto` → in `extra_keep`; `Bench` → in `extra_bench` (si chiude **solo** in Bench 'em All, evidenziato in azzurro); cerchio `↺` = reset (toglie la regola, torna al default). La regola attiva è in oro; il cerchio `↺` si accende quando una regola c'è |
 
-### Servizi di Windows (pannello in Advanced)
+### Advanced: due linguette — Programmi e Servizi
 
-L'elenco dei servizi accesi che Kill 'em All fermerebbe (dalla lista integrata `STOP_SERVICES` + `STOP_SERVICES_EXTRA`, più `BENCH_SERVICES` in Bench). Ogni servizio è un chip:
+In cima alla scheda Advanced ci sono due linguette:
 
-- **rosso** = verrà fermato;
-- **grigio** = tenuto attivo (`extra_keep_svc` nel config): il motore lo salta con log `svc-keep` e il contatore «servizi da fermare» lo sottrae.
+- **Programmi** — il pannello Azioni rapide (5 caselle Mjolnir), ricerca, contatori di classe e la tabella dei processi con la colonna Regola (`Chiudi` · `Tieni aperto` · `Bench` · `↺`).
+- **Servizi** — la tabella dei servizi di Windows che Kill 'em All fermerebbe: colonne **Servizio** · **Descrizione** · **Stato** (in esecuzione / fermo) · **Regola**.
 
-Clic = passa da fermato a tenuto attivo e viceversa. Nessun lavoro preliminare: le liste integrate marcano già programmi e servizi al primo avvio.
+Nella colonna Regola dei servizi: `Ferma` è il default (evidenziato), `Tieni attivo` esclude il servizio (`extra_keep_svc` nel config: il motore lo salta con log `svc-keep`), il cerchio `↺` riporta al default. Il contatore in alto («servizi da fermare: N · K tenuti attivi») conta solo i servizi accesi e non tenuti; i servizi solo-Bench portano il badge **Bench**. C'è anche la ricerca dei servizi.
+
+**Preset:** oltre alle liste del motore (`rules.rs`, fotografia del .ps1) il programma aggiunge `src-tauri/src/preset.rs`:
+
+- `SAFE_APPS` — programmi di contorno sicuri da chiudere in gaming se presenti: Teams (`teams`, `ms-teams`, `msteams`), Skype (`skype`, `skypehost`), Slack, Zoom, Cortana/SearchApp, PeopleExperienceHost, YourPhone, aggiornatori Adobe/Acrobat/iTunes/Java, Office Click-to-Run, Dropbox/Google Drive, giochi preinstallati (Solitaire, Candy Crush, app Xbox). Restano fuori Discord, Spotify, launcher e utility di periferica.
+- `SAFE_SERVICES` — servizi in più: SysMain, Fax, WalletService, RemoteRegistry, TermService/SessionEnv/UmRdpService, TabletInputService, wisvc, SCPolicySvc, ScDeviceEnum, WPCSvc, SensorService/SensorDataService/SensrSvc, workfolderssvc, MSiSCSI, seclogon, WpnService, WpnUserSvc*, BcastDVRUserService*.
+
+Tutto è reversibile: il Ripristino riapre le app chiuse, Advanced → Servizi riattiva un servizio, Advanced → Programmi cambia la regola di un processo.
 
 #### Le classi (chip della colonna Classe)
 
