@@ -62,13 +62,15 @@ pub struct Config {
     pub flags: Flags,
     pub extra_kill: Vec<String>,
     pub extra_keep: Vec<String>,
+    /// Nomi marcati dall'utente come "Bench": si chiudono solo in modalita' Bench.
+    pub extra_bench: Vec<String>,
     pub chips: Vec<Chip>,
     /// true dopo che l'utente ha completato (o saltato esplicitamente) l'onboarding
     pub onboarded: bool,
 }
 impl Default for Config {
     fn default() -> Self {
-        Self { lang: "it".into(), flags: Flags::default(), extra_kill: vec![], extra_keep: vec![], chips: vec![], onboarded: false }
+        Self { lang: "it".into(), flags: Flags::default(), extra_kill: vec![], extra_keep: vec![], extra_bench: vec![], chips: vec![], onboarded: false }
     }
 }
 
@@ -245,8 +247,13 @@ pub fn app_target(name: &str, flags: &Flags, cfg: &Config) -> bool {
     }
 }
 
+/// Nome marcato come "Bench": lista integrata (strumenti di misura) oppure scelto dall'utente in Advanced.
+pub fn is_bench_name(name: &str, cfg: &Config) -> bool {
+    rules::BENCH_TARGETS.contains(&name) || cfg.extra_bench.iter().any(|x| x == name)
+}
+
 pub fn is_denied(name: &str, cfg: &Config, bench: bool) -> bool {
-    if bench && rules::BENCH_TARGETS.contains(&name) {
+    if bench && is_bench_name(name, cfg) {
         return false;
     }
     if cfg.extra_keep.iter().any(|x| x == name) {
@@ -292,7 +299,7 @@ fn restart_ok(name: &str, exe: &str) -> bool {
 
 pub fn class_of(name: &str, flags: &Flags, cfg: &Config) -> String {
     let _ = flags;
-    if rules::BENCH_TARGETS.contains(&name) {
+    if is_bench_name(name, cfg) {
         return "bench".into();
     }
     if cfg.extra_keep.iter().any(|x| x == name) {
@@ -516,7 +523,7 @@ impl<'a> Runner<'a> {
             && (rules::KILL_APPS.contains(&p.name.as_str())
                 || self.cfg.extra_kill.iter().any(|x| x == &p.name)
                 || app_conditional(&p.name)
-                || rules::BENCH_TARGETS.contains(&p.name.as_str()));
+                || is_bench_name(&p.name, &self.cfg));
         self.log.push(serde_json::json!({
             "t": "kill", "name": p.name, "pid": p.pid, "path": p.exe, "cmd": p.cmd,
             "ws": (p.mem_mb * 10.0).round() / 10.0, "mode": mode, "restart": restart, "session": p.session
@@ -536,6 +543,14 @@ impl<'a> Runner<'a> {
         }
         if is_denied(&p.name, &self.cfg, self.bench()) {
             self.log.push(serde_json::json!({"t":"skip-deny","name":p.name,"pid":p.pid}));
+            return false;
+        }
+        // Marcato Bench dall'utente: si chiude solo in modalita' Bench, mai nel gaming.
+        if !self.bench()
+            && !rules::BENCH_TARGETS.contains(&p.name.as_str())
+            && self.cfg.extra_bench.iter().any(|x| x == &p.name)
+        {
+            self.log.push(serde_json::json!({"t":"skip-bench","name":p.name,"pid":p.pid}));
             return false;
         }
         if self.chain.contains(&p.pid) || Self::is_own_webview(p) {
@@ -798,12 +813,19 @@ impl<'a> Runner<'a> {
         if !self.bench() {
             return;
         }
-        self.say("[5b] BENCH: Aquasuite, HWiNFO, Afterburner/RTSS, PresentMon, NVIDIA containers, GameInput...", "bench", 88);
-        let snap = snapshot();
-        for p in snap
-            .iter()
-            .filter(|p| rules::BENCH_TARGETS.contains(&p.name.as_str()))
-        {
+        let marked = self.cfg.extra_bench.len();
+        self.say(
+            &format!("[5b] BENCH: strumenti di misura (Aquasuite, HWiNFO, Afterburner/RTSS, PresentMon, GameInput...) + {} marcati Bench...", marked),
+            "bench",
+            88,
+        );
+        let mut bench_names: Vec<String> = rules::BENCH_TARGETS.iter().map(|s| s.to_string()).collect();
+        bench_names.extend(self.cfg.extra_bench.iter().cloned());
+        let targets: Vec<ProcInfo> = snapshot()
+            .into_iter()
+            .filter(|p| bench_names.iter().any(|n| n == &p.name))
+            .collect();
+        for p in targets.iter() {
             if self.kill(p, "bench") {
                 self.say(&format!("   - {}", p.name), "bench", 88);
             }

@@ -21,7 +21,7 @@
       <button id="elevBtn" class="btn small hidden" data-i18n="elevate" data-i18n-title="tipElevate">Riavvia come amministratore</button>
       <div class="tabs">
         <button id="tabEasy" class="tab active" data-i18n="tabEasy" data-i18n-title="tipTabEasy">Easy</button>
-        <button id="tabAdv" class="tab" data-i18n="tabAdv" data-i18n-title="tipTabAdv">Advanced</button>
+        <button id="tabAdv" class="tab" data-i18n-title="tipTabAdv"><span data-i18n="tabAdv">Advanced</span><span id="advDot" class="vdot hidden"></span></button>
         <button id="tabLore" class="tab" data-i18n="tabLore" data-i18n-title="tipTabLore">Storia</button>
         <button id="tabHelp" class="tab" data-i18n="tabHelp" data-i18n-title="tipTabHelp">?</button>
       </div>
@@ -38,13 +38,15 @@
 
     <div class="cards">
       <button id="btnGaming" class="card primary" data-i18n-title="tipGaming">
+        <img class="card-ico" src="kill.webp" alt="" />
         <span class="card-title" data-i18n="cardGaming">Kill 'em All</span>
         <span class="card-sub" data-i18n="cardGamingSub">Chiude tutto il superfluo per giocare</span>
         <span class="card-meta" id="metaGaming"></span>
       </button>
       <button id="btnBench" class="card" data-i18n-title="tipBench">
-        <span class="card-title" data-i18n="cardBench">Bench</span>
-        <span class="card-sub" data-i18n="cardBenchSub">Chiude anche gli strumenti di misura</span>
+        <img class="card-ico" src="bench.webp" alt="" />
+        <span class="card-title" data-i18n="cardBench">Bench 'em All</span>
+        <span class="card-sub" data-i18n="cardBenchSub">Chiude i programmi marcati Bench</span>
         <span class="card-meta" id="metaBench"></span>
       </button>
       <button id="btnRestore" class="card" data-i18n-title="tipRestore">

@@ -2,6 +2,24 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.4.0] — 2027-01-01
+
+- **Bench 'em All** (era «Bench»): chiude quello che è marcato **Bench** — gli strumenti di misura
+  integrati più i programmi che scegli tu in Advanced. Nuovo campo `extra_bench` in `config.json`
+  (serde default → i config esistenti restano validi); un nome in `extra_bench` **non** viene toccato
+  da Kill 'em All (log `skip-bench`), solo la fase Bench lo chiude (`mode: bench`) e il Ripristino lo riapre.
+  Classe `chiudi per bench` anche per i nomi marcati; badge e suggerimenti aggiornati.
+- **Colonna Regola**: terzo comando **Bench** accanto a Chiudi / Tieni aperto / ↺ reset. Il reset
+  toglie tutte le regole (extra_kill, extra_keep, extra_bench).
+- **Onboarding**: la scelta per ogni programma è ora Chiudi / Tieni aperto / **Chiudi per Bench**.
+- **Icone folklore nei pulsanti**: `ui/kill.webp` (einherjar caduto con il corvo) su Kill 'em All e
+  `ui/bench.webp` (bilancia runica e clessidra colpite dal fulmine) su Bench 'em All; generate in locale.
+- **Scansione dei processi**: all'avvio l'app classifica subito i processi e, se ce ne sono di
+  sconosciuti (`nuovo`), compare un pallino sul tab Advanced e in basso «N nuovi programmi sconosciuti —
+  vedi Advanced». La scansione si rifà a ogni apertura di Advanced e col pulsante Aggiorna.
+- Sottotitolo del pulsante Bench aggiornato («Chiude i programmi marcati Bench»), help in-app,
+  `MANUAL.md`, `README` e screenshot.
+
 ## [0.3.0] — 2027-01-01
 
 - **Aggiornamenti**: all'avvio (e ogni 10 minuti quando apri il popup) Einherjar interroga le

@@ -12,7 +12,7 @@ Einherjar (antico norreno: *coloro che combattono da soli*) è un'app Windows **
 
 | Scheda | Cosa ci trovi |
 |---|---|
-| **Easy** | Kill 'em All · Bench · Ripristino · Dry run · riga degli interruttori |
+| **Easy** | Kill 'em All · Bench 'em All · Ripristino · Dry run · riga delle Azioni rapide |
 | **Advanced** | I 5 interruttori di base, ricerca, tabella dei processi con regola per riga, numero di servizi che verrebbero fermati, «Ripercorri onboarding» |
 | **Storia** | Il mito degli einherjar in tre tavole illustrate (IT/EN) |
 | **?** | Questo manuale |
@@ -20,7 +20,7 @@ Einherjar (antico norreno: *coloro che combattono da soli*) è un'app Windows **
 ### I tre pulsanti
 
 - **Kill 'em All (Gaming)** — chiude app e servizi non necessari: browser, telemetria, stampa, telefono, update, telemetria Intel/NVIDIA, VM; spegne Docker Desktop (`--quit`) e WSL (`wsl --shutdown`) con attesa; chiude Hermes (gateway + desktop) se l'interruttore «Tieni Hermes» è off. Salva app e servizi in `state.json`.
-- **Bench** — come Kill 'em All, più gli **strumenti di misura**: Aquasuite, HWiNFO64, MSI Afterburner + RTSS + RTSSHooksLoader64, PresentMon, overlay/servizi NV display e GameInput. Serve per benchmark puliti; il Ripristino li riaccende.
+- **Bench 'em All** — come Kill 'em All, più i programmi marcati **Bench**: gli strumenti di misura integrati (Aquasuite, HWiNFO64, MSI Afterburner + RTSS + RTSSHooksLoader64, PresentMon, overlay/servizi NV display, GameInput) **e** quelli che marchi tu con il pulsante `Bench` nella colonna Regola di Advanced (`extra_bench` nel config). Un nome marcato Bench **non** viene toccato da Kill 'em All: si chiude solo con Bench 'em All, e il Ripristino lo riapre. Serve per benchmark puliti.
 - **Ripristino** — rilegge `state.json`, riavvia i servizi fermati e riapre le app chiuse (con il token utente, non elevato), poi Docker Desktop e Hermes gateway + desktop. WSL resta spento. Se la card è bordata d'oro c'è un ripristino in sospeso (data indicata sotto il titolo).
 - **Dry run** — non chiude nulla: scrive solo il piano nel log.
 
@@ -49,7 +49,7 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
 | Classe | vedi tabella sotto (col passaggio del mouse sul badge compare il suggerimento) |
 | Proc / MB | istanze e RAM occupata |
 | Percorso | exe del processo |
-| Regola | tre pulsanti per riga: `Chiudi` → nome in `extra_kill`; `Tieni aperto` → in `extra_keep`; cerchio `↺` = reset (toglie la regola, torna al default). La regola attiva è in oro; il cerchio `↺` si accende in oro quando una regola c'è |
+| Regola | quattro comandi per riga: `Chiudi` → nome in `extra_kill`; `Tieni aperto` → in `extra_keep`; `Bench` → in `extra_bench` (si chiude **solo** in Bench 'em All, evidenziato in azzurro); cerchio `↺` = reset (toglie la regola, torna al default). La regola attiva è in oro; il cerchio `↺` si accende quando una regola c'è |
 
 #### Le classi (chip della colonna Classe)
 
@@ -59,7 +59,7 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
 | **Condizionale** | dipende da un'azione rapida: Edge, Overlay NVIDIA, Steam, Apollo/Sunshine (`encoderserver`). In tabella **non** compare la parola «Condizionale»: compare lo stato attuale, **Tieni aperto** o **Chiudi**, deciso dai chip |
 | **Tieni aperto** | protetto: in `extra_keep`, nella deny-list di sistema o fra i nomi noti (svchost, explorer, dwm…). Non viene toccato |
 | **Gestito** | lo chiude una fase dedicata del motore — albero Hermes (`hermes`, `node`, `python`, `uv`…), Docker Desktop, WSL, script — e **non** viene riaperto dal Ripristino |
-| **Chiudi per Bench** | strumento di misura (Aquasuite, HWiNFO64, Afterburner/RTSS, PresentMon, GameInput): resta con Kill 'em All, si chiude solo in Bench |
+| **Chiudi per Bench** | marcato Bench: strumenti di misura integrati (Aquasuite, HWiNFO64, Afterburner/RTSS, PresentMon, GameInput) **oppure** scelti da te con `Bench` in Regola (`extra_bench`). Resta in Kill 'em All, si chiude solo in Bench 'em All; lo riapre il Ripristino |
 | **Nuovo** | sconosciuto a Einherjar: non viene toccato finché non gli dai una regola (Chiudi / Tieni aperto) o lo promuovi a chip |
 
 **Gestito ≠ Condizionale.** Il *condizionale* decide con te: se l'interruttore dice «Tieni aperto» resta, altrimenti si chiude. Il *gestito* invece si chiude con una procedura del motore (kill dell'albero di processo, spegnimento Docker/WSL) e il Ripristino non lo riapre da solo: o lo riavvii tu, o riparte alla riaccensione.
@@ -67,6 +67,8 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
 I tre contatori in alto (`8 chiudi · 28 tieni aperti · 1 nuovi`) contano le righe per classe principale.
 
 **Caselle Mjolnir** (pannello Azioni rapide): il martello è **alto** quando l'azione è spenta e **abbassato** (con bagliore) quando è attiva. **Suggerimenti**: passando il mouse su pulsanti, chip, badge di classe, caselle e voci di regola compare un popup in una riga (max 10 parole).
+
+**Scansione dei processi**: non c'è un pulsante «rescan» separato perché l'inventario si rifà da solo — all'avvio dell'app e **ogni volta che apri Advanced** (più il pulsante **Aggiorna**) Einherjar rilegge i processi in esecuzione e li riclassifica; se trova processi sconosciuti (`nuovo`) compare un **pallino sul tab Advanced** e il messaggio in basso «N nuovi programmi sconosciuti — vedi Advanced». «Ripercorri onboarding» te li ripropone da scegliere (Chiudi / Tieni aperto / Chiudi per Bench).
 
 La ricerca filtra per nome. «Ripercorri onboarding» riapre la scelta dei programmi in evidenza.
 
@@ -119,6 +121,7 @@ Percorso: `%APPDATA%\Einherjar\config.json` (creato al primo avvio; i campi manc
   },
   "extra_kill": ["obs64", "spotify"],
   "extra_keep": ["notepad"],
+  "extra_bench": ["lightroom"],
   "chips": [
     { "name": "obs64", "action": "kill" },
     { "name": "notepad", "action": "keep" }
@@ -137,6 +140,7 @@ Percorso: `%APPDATA%\Einherjar\config.json` (creato al primo avvio; i campi manc
 | `flags.keep_streaming` | bool | `false` | tieni aperto Apollo/Sunshine |
 | `extra_kill` | string[] | `[]` | nomi di processo da chiudere sempre (classe `chiudi`) |
 | `extra_keep` | string[] | `[]` | nomi da non toccare **mai** (ha la precedenza su `extra_kill` e sulla lista nera) |
+| `extra_bench` | string[] | `[]` | nomi marcati **Bench**: chiusi **solo** da Bench 'em All, ignorati da Kill 'em All; riavviati dal Ripristino |
 | `chips` | `{name, action}[]` | `[]` | interruttori in evidenza in Easy: `Tieni aperto` se il nome è in `extra_keep`, `Chiudi` se è in `extra_kill` (`action` rispecchia lo stato) |
 | `onboarded` | bool | `false` | `false` → l'onboarding ricompare al prossimo avvio |
 

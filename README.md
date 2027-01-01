@@ -49,7 +49,9 @@ Le tre tavole:
 
 - **Kill 'em All** — chiude app, servizi e strumenti di telemetria che non servono mentre giochi;
   Docker Desktop e WSL compresi (con attesa dello spegnimento e dei vmmem).
-- **Bench** — come sopra, più la chiusura degli strumenti di misura (RivaTuner, overlay…).
+- **Bench 'em All** — come sopra, più i programmi marcati **Bench**: strumenti di misura integrati
+  (Aquasuite, HWiNFO64, Afterburner/RTSS, PresentMon, GameInput) e quelli marcati da te in Advanced
+  (il pulsante `Bench` nella colonna Regola). I pulsanti hanno le due icone folklore (`ui/kill.webp`, `ui/bench.webp`).
 - **Ripristino** — riavvia i servizi fermi e riapre le app chiuse, dallo stato salvato in
   `state.json`. Idempotente, con esito per voce.
 - **Dry run** — non tocca nulla, scrive solo il piano nel log.
@@ -74,7 +76,9 @@ Le tre tavole:
   sostituisce a processo chiuso, riavvia). Le impostazioni in `%APPDATA%\Einherjar` restano.
 - **Advanced** — pannello **Azioni rapide** (5 caselle Mjolnir: martello alto = spento, abbassato = attivo),
   tabella dei processi (Chiudi · Tieni aperto · Gestito · Chiudi per Bench · Nuovo; le condizionali mostrano
-  lo stato dato dai chip), colonna **Regola** con Chiudi · Tieni aperto · ↺ reset, ricerca, servizi, «Ripercorri onboarding».
+  lo stato dato dai chip), colonna **Regola** con Chiudi · Tieni aperto · Bench · ↺ reset, ricerca, servizi,
+  «Ripercorri onboarding». I processi sconosciuti mettono un pallino sul tab Advanced + avviso nel footer
+  (la scansione si rifà all'avvio e a ogni apertura di Advanced).
 - **Storia** — il mito degli einherjar raccontato in tre tavole illustrate (IT/EN).
 - **Manuale** — guida sintetica in-app (IT/EN): pulsanti, interruttori, classi, CLI, tutti i campi di `config.json`.
 - **Advanced → Ripercorri onboarding** — riapre la scelta dei programmi in evidenza.
@@ -109,7 +113,7 @@ Il frontend è HTML/CSS/JS puro: nessun bundler, nessun npm.
 ## Dove stanno i dati
 
 - Config: `%APPDATA%\Einherjar\config.json`
-  (`lang`, `flags`, `extra_kill`, `extra_keep`, `chips`, `onboarded`)
+  (`lang`, `flags`, `extra_kill`, `extra_keep`, `extra_bench`, `chips`, `onboarded`)
 - Stato del ripristino: `%APPDATA%\Einherjar\state.json`
 - Log: `%LOCALAPPDATA%\Einherjar\logs\{run,restore,dryrun}-*.jsonl`, `selftest.json`
 
