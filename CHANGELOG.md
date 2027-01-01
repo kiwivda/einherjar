@@ -2,6 +2,22 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [1.0.0] — 2027-01-01
+
+Prima 1.0: Streaming Guard, report RAM/VRAM, confronto fra corse Bench. (Per scelta: nessun profilo oltre Gaming/Bench e
+nessun avvio automatico per gioco.)
+- **Streaming Guard** (`Config.stream_guard`, default `true`, casella in Advanced): `engine::stream_status()` rileva il
+  host di streaming (apollo/sunshine/encoderserver) e le connessioni TCP attive sulle porte 47984–48010 / del processo
+  host (`sys::netstat_tcp`). Con un client collegato il host e il servizio di streaming non vengono chiusi (log
+  `skip-guard`, `svc-keep` con `reason: stream-guard`), l'anteprima lo segnala (`Preview.guard_active`) e il riepilogo
+  mostra «Streaming Guard attivo».
+- **Report VRAM**: `sys::gpu_mem()` legge `nvidia-smi` (in System32, senza finestra) → `Summary.vram_total_mb`,
+  `vram_free_before_mb`, `vram_free_after_mb`; il riepilogo UI e la CLI mostrano «VRAM libera: prima → dopo / totale».
+- **Confronto benchmark**: ogni corsa Bench (non dry-run) viene registrata in `%APPDATA%\Einherjar\bench-runs.json`
+  (`BenchRun`, ultime 30); `Summary.bench_prev` porta la corsa precedente e il riepilogo Bench mostra il confronto con
+  delta di RAM libera dopo, VRAM libera dopo, processi chiusi e tempo (prima corsa = riferimento). CLI `history`.
+- Test: 23 unitari (+ streaming guard, trim cronologia bench).
+
 ## [0.13.0] — 2027-01-01
 
 UX: anteprima/conferma con esclusioni per corsa, stato sessione, «Perché questa voce?», riepilogo con contatori e

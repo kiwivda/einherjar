@@ -83,10 +83,12 @@ pub struct Config {
     pub onboarded: bool,
     /// Scrivi la command line completa nel log (di default solo il percorso, con redazione dei segreti)
     pub log_cmd: bool,
+    /// Streaming Guard: se c'e' un client collegato al host di streaming (Apollo/Sunshine) non lo chiude
+    pub stream_guard: bool,
 }
 impl Default for Config {
     fn default() -> Self {
-        Self { lang: "it".into(), flags: Flags::default(), extra_kill: vec![], extra_keep: vec![], extra_bench: vec![], extra_keep_svc: vec![], chips: vec![], onboarded: false, log_cmd: false }
+        Self { lang: "it".into(), flags: Flags::default(), extra_kill: vec![], extra_keep: vec![], extra_bench: vec![], extra_keep_svc: vec![], chips: vec![], onboarded: false, log_cmd: false, stream_guard: true }
     }
 }
 
@@ -283,6 +285,90 @@ pub fn stats(procs: usize) -> Stats {
     Stats { count: procs, free_mb: s.free_memory() / 1048576, total_mb: s.total_memory() / 1048576 }
 }
 
+
+// ---------------------------------------------------------------------------
+// Streaming Guard, VRAM, cronologia bench
+// ---------------------------------------------------------------------------
+/// Porte usate da Apollo/Sunshine e dai client (Moonlight) per video, controllo e audio.
+pub const STREAM_PORTS: &[u16] = &[47984, 47989, 47990, 48010, 47998, 47999, 48000, 48002];
+
+#[derive(Clone, Serialize, Default)]
+pub struct StreamStatus {
+    pub host: String,
+    pub host_running: bool,
+    /// c'e' una connessione attiva verso/da un host di streaming (client collegato)
+    pub client_connected: bool,
+}
+
+/// Processi del host di streaming (Apollo/Sunshine).
+pub fn is_stream_proc(name: &str) -> bool {
+    matches!(name, "apollo" | "sunshine" | "sunshinesvc" | "encoderserver" | "apollo service")
+}
+
+/// Stato dello streaming in questo momento: host in esecuzione e client collegato.
+pub fn stream_status() -> StreamStatus {
+    let snap = snapshot();
+    let host = snap
+        .iter()
+        .find(|p| is_stream_proc(&p.name))
+        .map(|p| p.name.clone())
+        .unwrap_or_default();
+    let host_pids: Vec<u32> = snap.iter().filter(|p| is_stream_proc(&p.name)).map(|p| p.pid).collect();
+    let conns = sys::netstat_tcp();
+    let client_connected = conns.iter().any(|(lp, rp, est, pid)| {
+        if !*est {
+            return false;
+        }
+        // porta di streaming da una delle due parti, oppure connessione del processo host
+        let port_match = STREAM_PORTS.contains(lp) || STREAM_PORTS.contains(rp);
+        port_match || host_pids.contains(pid)
+    });
+    let host_running = !host.is_empty();
+    StreamStatus { host, host_running, client_connected }
+}
+
+/// La protezione streaming e' attiva? (impostazione accesa + un client e' collegato)
+pub fn guard_active(cfg: &Config) -> bool {
+    cfg.stream_guard && stream_status().client_connected
+}
+
+/// Una voce di una corsa Bench (per il confronto before/after fra due esecuzioni).
+#[derive(Clone, Serialize, Deserialize, Default)]
+pub struct BenchRun {
+    pub ts: String,
+    pub before_free_mb: u64,
+    pub after_free_mb: u64,
+    pub vram_total_mb: u64,
+    pub vram_free_before_mb: u64,
+    pub vram_free_after_mb: u64,
+    pub before_count: usize,
+    pub after_count: usize,
+    pub killed: u32,
+    pub freed_mb: u64,
+    pub elapsed_s: u64,
+}
+pub const BENCH_HISTORY_MAX: usize = 30;
+pub fn bench_history_path() -> PathBuf {
+    data_dir().join("bench-runs.json")
+}
+pub fn load_bench_history() -> Vec<BenchRun> {
+    match fs::read_to_string(bench_history_path()) {
+        Ok(txt) => serde_json::from_str::<Vec<BenchRun>>(&txt).unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
+}
+/// Tiene solo le ultime BENCH_HISTORY_MAX voci.
+pub fn trim_bench_history(mut v: Vec<BenchRun>) -> Vec<BenchRun> {
+    if v.len() > BENCH_HISTORY_MAX {
+        let cut = v.len() - BENCH_HISTORY_MAX;
+        v.drain(0..cut);
+    }
+    v
+}
+pub fn save_bench_history(v: &[BenchRun]) -> Result<(), String> {
+    let txt = serde_json::to_string_pretty(v).map_err(|e| format!("cronologia bench: {}", e))?;
+    write_atomic(&bench_history_path(), &txt)
+}
 
 /// Percorso di installazione di Docker Desktop (solo da Program Files, mai dallo snapshot).
 pub fn docker_exe() -> String {
@@ -633,6 +719,8 @@ pub struct Preview {
     pub docker: bool,
     pub wsl: bool,
     pub hermes: bool,
+    /// Streaming Guard attivo in questo momento: il host di streaming resta aperto
+    pub guard_active: bool,
     pub total_mb: u64,
     pub total_count: u32,
 }
@@ -658,11 +746,15 @@ pub fn would_kill(name: &str, flags: &Flags, cfg: &Config, bench: bool) -> bool 
 pub fn preview(mode: Mode, flags: &Flags, cfg: &Config) -> Preview {
     let bench = matches!(mode, Mode::Bench);
     let snap = snapshot();
+    let guard = guard_active(cfg);
     let rows = group_rows(&snap, sys::current_session(), flags, cfg);
     let mut apps: Vec<PlanItem> = Vec::new();
     let mut total_mb = 0u64;
     let mut total_count = 0u32;
     for r in rows.iter() {
+        if guard && is_stream_proc(&r.name) {
+            continue;
+        }
         if would_kill(&r.name, flags, cfg, bench) {
             let (_, reason) = classify_one(&r.name, flags, cfg);
             total_mb += r.mb;
@@ -682,13 +774,14 @@ pub fn preview(mode: Mode, flags: &Flags, cfg: &Config) -> Preview {
     apps.sort_by(|a, b| b.mb.cmp(&a.mb));
     let services: Vec<PlanItem> = service_plan(bench, flags, cfg)
         .into_iter()
+        .filter(|n| !(guard && is_stream_service(n)))
         .map(|n| PlanItem { kind: "service".into(), name: n, count: 1, mb: 0, reason: "service-plan".into() })
         .collect();
     let docker = flags.kill_docker && snap.iter().any(|p| p.name == "docker desktop" || p.name == "com.docker.backend");
     let wsl = flags.kill_wsl && snap.iter().any(|p| matches!(p.name.as_str(), "vmmemwsl" | "wslhost" | "wslrelay" | "msrdc" | "wsl"));
     let hermes = !flags.keep_hermes
         && snap.iter().any(|p| p.name == "hermes" || p.cmd.contains("hermes_cli.main gateway"));
-    Preview { mode: if bench { "bench".into() } else { "gaming".into() }, apps, services, docker, wsl, hermes, total_mb, total_count }
+    Preview { mode: if bench { "bench".into() } else { "gaming".into() }, apps, services, docker, wsl, hermes, guard_active: guard, total_mb, total_count }
 }
 
 pub fn classify(flags: &Flags, cfg: &Config) -> Vec<ClassRow> {
@@ -977,6 +1070,8 @@ pub struct Runner<'a> {
     pub failed: u32,
     pub excluded: u32,
     pub svc_failed: u32,
+    /// Streaming Guard attivo: il host di streaming non si tocca
+    pub guard: bool,
 }
 
 impl<'a> Runner<'a> {
@@ -1083,6 +1178,10 @@ impl<'a> Runner<'a> {
         if self.exclude.contains(&p.name) {
             self.log.push(serde_json::json!({"t":"skip-excluded","name":p.name,"pid":p.pid}));
             self.excluded += 1;
+            return false;
+        }
+        if self.guard && is_stream_proc(&p.name) {
+            self.log.push(serde_json::json!({"t":"skip-guard","name":p.name,"pid":p.pid}));
             return false;
         }
         if is_denied(&p.name, &self.cfg, self.bench()) {
@@ -1409,7 +1508,8 @@ impl<'a> Runner<'a> {
                 self.excluded += 1;
                 continue;
             }
-            if is_stream_service(&s.name) && self.flags.keep_streaming {
+            if is_stream_service(&s.name) && (self.flags.keep_streaming || self.guard) {
+                self.log.push(serde_json::json!({"t":"svc-keep","name":s.name,"reason":if self.guard {"stream-guard"} else {"flag"}}));
                 continue;
             }
             let bench_svc = self.bench() && rules::BENCH_SERVICES.contains(&s.name.as_str());
@@ -1509,6 +1609,14 @@ pub struct Summary {
     pub excluded: u32,
     /// servizi che non si sono fermati
     pub svc_failed: u32,
+    /// Streaming Guard attivo durante la corsa (host di streaming protetto)
+    pub stream_guard: bool,
+    /// VRAM della GPU in MB (0 se nvidia-smi non disponibile)
+    pub vram_total_mb: u64,
+    pub vram_free_before_mb: u64,
+    pub vram_free_after_mb: u64,
+    /// corsa Bench precedente (solo per mode=bench, non dry-run): per il confronto before/after
+    pub bench_prev: Option<BenchRun>,
 }
 
 pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, exclude: &[String], cb: &dyn Fn(Ev)) -> Result<Summary, String> {
@@ -1518,6 +1626,9 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, exclude: &[St
     cb(Ev { phase: "init".into(), pct: 1, current: "Scansione processi...".into(), elapsed: 0, line: Some("Avvio scansione processi...".into()) });
     let snap0 = snapshot();
     let before = stats(snap0.len());
+    let vram0 = sys::gpu_mem();
+    let guard = guard_active(cfg);
+    let stream = if cfg.stream_guard { Some(stream_status()) } else { None };
     prune_logs();
     let log = Log::new(if dry_run { "dryrun" } else { "run" }, true);
     let mut prev = load_state();
@@ -1547,6 +1658,7 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, exclude: &[St
         failed: 0,
         excluded: 0,
         svc_failed: 0,
+        guard,
     };
     let is_admin = sys::is_admin();
     r.log.push(serde_json::json!({"t":"admin","admin":is_admin}));
@@ -1556,8 +1668,19 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, exclude: &[St
     }
     r.log.push(serde_json::json!({
         "t":"header","ts":now_iso(),"bench":r.bench(),"dryrun":dry_run,"admin":is_admin,
-        "before":{"count":before.count,"freeMB":before.free_mb,"totalMB":before.total_mb}
+        "before":{"count":before.count,"freeMB":before.free_mb,"totalMB":before.total_mb,
+                  "vramFreeMB":vram0.map(|v| v.2).unwrap_or(0),"vramTotalMB":vram0.map(|v| v.0).unwrap_or(0)},
+        "streamGuard":guard
     }));
+    r.log.push(serde_json::json!({
+        "t":"stream-guard","active":guard,"configured":cfg.stream_guard,
+        "host":stream.as_ref().map(|s| s.host.clone()).unwrap_or_default(),
+        "hostRunning":stream.as_ref().map(|s| s.host_running).unwrap_or(false),
+        "clientConnected":stream.as_ref().map(|s| s.client_connected).unwrap_or(false)
+    }));
+    if guard {
+        r.say("   - Streaming Guard attivo: il host di streaming resta aperto (client collegato)", "init", 3);
+    }
     if matches!(mode, Mode::Bench) {
         r.state.bench = true;
     }
@@ -1572,6 +1695,7 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, exclude: &[St
 
     let snap1 = snapshot();
     let after = stats(snap1.len());
+    let vram1 = sys::gpu_mem();
     let survivors = group_rows(&snap1, sys::current_session(), flags, cfg).into_iter().take(8).collect::<Vec<_>>();
     let elapsed = r.t0.elapsed().as_secs();
     r.log.push(serde_json::json!({
@@ -1581,6 +1705,29 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, exclude: &[St
     if !dry_run {
         r.state.active = true;
         r.checkpoint();
+    }
+    // cronologia bench: l'ultima corsa serve da confronto per quella nuova
+    let mut bench_prev: Option<BenchRun> = None;
+    if r.bench() && !dry_run {
+        let mut h = load_bench_history();
+        bench_prev = h.last().cloned();
+        h.push(BenchRun {
+            ts: now_iso(),
+            before_free_mb: before.free_mb,
+            after_free_mb: after.free_mb,
+            vram_total_mb: vram0.map(|v| v.0).unwrap_or(0),
+            vram_free_before_mb: vram0.map(|v| v.2).unwrap_or(0),
+            vram_free_after_mb: vram1.map(|v| v.2).unwrap_or(0),
+            before_count: before.count,
+            after_count: after.count,
+            killed: r.killed,
+            freed_mb: r.freed_mb.round() as u64,
+            elapsed_s: elapsed,
+        });
+        let h = trim_bench_history(h);
+        if let Err(e) = save_bench_history(&h) {
+            r.log.push(serde_json::json!({"t":"bench-history-fail","error":e}));
+        }
     }
     r.log.flush();
     r.emit("done", 100, "Completato");
@@ -1602,6 +1749,11 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, exclude: &[St
         failed: r.failed,
         excluded: r.excluded,
         svc_failed: r.svc_failed,
+        stream_guard: guard,
+        vram_total_mb: vram0.map(|v| v.0).unwrap_or(0),
+        vram_free_before_mb: vram0.map(|v| v.2).unwrap_or(0),
+        vram_free_after_mb: vram1.map(|v| v.2).unwrap_or(0),
+        bench_prev,
     })
 }
 
@@ -2126,6 +2278,35 @@ fn set_file_mtime(p: &Path) -> std::io::Result<()> {
         let p = preview(Mode::Gaming, &f, &c);
         assert_eq!(p.mode, "gaming");
         assert!(p.apps.iter().all(|a| a.kind == "app"));
+    }
+
+
+    #[test]
+    fn streaming_guard_e_cronologia_bench() {
+        // config: guard acceso di default
+        assert!(Config::default().stream_guard);
+        // processi/porte dello streaming riconosciuti
+        assert!(is_stream_proc("apollo"));
+        assert!(is_stream_proc("sunshine"));
+        assert!(is_stream_proc("sunshinesvc"));
+        assert!(!is_stream_proc("notepad"));
+        assert!(STREAM_PORTS.contains(&47989));
+
+        // guard spento nelle impostazioni: mai attivo, qualunque cosa dica netstat
+        let mut cg = Config::default();
+        cg.stream_guard = false;
+        assert!(!guard_active(&cg));
+
+        // trim cronologia: tiene solo le ultime BENCH_HISTORY_MAX
+        let mut v: Vec<BenchRun> = (0..40)
+            .map(|i| BenchRun { ts: format!("t{}", i), killed: i, ..Default::default() })
+            .collect();
+        v = trim_bench_history(v);
+        assert_eq!(v.len(), BENCH_HISTORY_MAX);
+        assert_eq!(v[0].killed, 10);
+        assert_eq!(v.last().unwrap().killed, 39);
+        // vuoto resta vuoto
+        assert!(trim_bench_history(Vec::new()).is_empty());
     }
 
 }

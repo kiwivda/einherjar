@@ -30,6 +30,10 @@ Prima di ogni Kill/Bench l'app mostra cosa chiuderà: puoi togliere la spunta al
 attive solo per quella volta (servizi compresi) e confermare. Nella tabella Advanced il pulsante `?`
 spiega in una riga perché una voce è in quella classe e cosa succederebbe adesso.
 
+Riepilogo di una corsa Bench: RAM/VRAM prima → dopo, Streaming Guard e confronto con il Bench precedente:
+
+![Riepilogo Bench](docs/screenshots/bench.webp)
+
 Linguetta **Servizi** di Advanced (tabella dei servizi di Windows):
 
 ![Advanced Servizi](docs/screenshots/advanced_services.webp)
@@ -61,6 +65,11 @@ Le tre tavole:
 
 - **Kill 'em All** — chiude app, servizi e strumenti di telemetria che non servono mentre giochi;
   Docker Desktop e WSL compresi (con attesa dello spegnimento e dei vmmem).
+- **Streaming Guard** — se un client è collegato ad Apollo/Sunshine, il host di streaming non viene mai chiuso
+  (acceso di default, Advanced → Azioni rapide).
+- **Report RAM/VRAM** — riepilogo con RAM e VRAM libera prima → dopo (VRAM da `nvidia-smi` se presente).
+- **Confronto benchmark** — ogni Bench è salvato (ultime 30 corse): il riepilogo confronta RAM/VRAM libera dopo,
+  processi chiusi e tempo con la corsa precedente.
 - **Anteprima** — prima di eseguire vedi l'elenco di ciò che verrebbe chiuso e puoi escludere singole
   voci per quella corsa soltanto; a fine corsa il riepilogo distingue riusciti, falliti, PID cambiati
   ed esclusi, con **Riprova**. Lo stato della sessione (Pronto / Gaming attivo / Bench attivo /

@@ -126,6 +126,20 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
   focus visibile su pulsanti e campi, ruoli ARIA sulle finestre modali, stato in `aria-live`, aggiornamento delle
   statistiche solo a finestra visibile.
 
+
+### Streaming Guard, VRAM, confronto Bench (dalla 1.0.0)
+
+- **Streaming Guard** (Advanced → Azioni rapide, acceso di default): se un client è collegato al host di streaming
+  (Apollo/Sunshine; connessione TCP attiva sulle porte 47984–48010), Kill e Bench non chiudono il host né il suo
+  servizio, qualunque sia l'impostazione «Tieni aperto Apollo/Sunshine». L'anteprima avvisa («Streaming Guard attivo»)
+  e nel log compare `skip-guard`.
+- **VRAM**: prima e dopo la corsa Einherjar legge la memoria GPU da `nvidia-smi`; il riepilogo mostra VRAM libera
+  prima → dopo e il totale (se nvidia-smi manca, la riga non compare).
+- **Confronto benchmark**: ogni Bench (non dry-run) è salvato in `%APPDATA%\Einherjar\bench-runs.json` (ultime 30 corse).
+  Il riepilogo di un Bench mostra il confronto con la corsa precedente: RAM libera dopo, VRAM libera dopo, processi
+  chiusi e tempo, con il delta. La prima corsa diventa il riferimento. Da CLI: `einherjar.exe history`.
+- **Nessun profilo extra**: le modalità restano due, Gaming e Bench; nessun avvio automatico legato ai giochi.
+
 ### Advanced: due linguette — Programmi e Servizi
 
 In cima alla scheda Advanced ci sono due linguette:

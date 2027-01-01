@@ -641,6 +641,63 @@ pub fn service_start(name: &str) -> bool {
 }
 
 // ---------------------------------------------------------------------------
+// Metriche: VRAM (nvidia-smi) e connessioni TCP (netstat)
+// ---------------------------------------------------------------------------
+/// Memoria della GPU NVIDIA in MB: (totale, usata, libera). None se nvidia-smi non risponde.
+pub fn gpu_mem() -> Option<(u64, u64, u64)> {
+    let smi = sys_file("nvidia-smi.exe");
+    if !std::path::Path::new(&smi).exists() {
+        return None;
+    }
+    let mut c = Command::new(&smi);
+    c.args(["--query-gpu=memory.total,memory.used,memory.free", "--format=csv,noheader,nounits"]);
+    c.stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    c.creation_flags(CREATE_NO_WINDOW);
+    let out = c.output().ok()?;
+    if !out.status.success() {
+        return None;
+    }
+    let line = String::from_utf8_lossy(&out.stdout).lines().next()?.trim().to_string();
+    let nums: Vec<u64> = line.split(',').filter_map(|x| x.trim().parse::<u64>().ok()).collect();
+    if nums.len() >= 3 {
+        Some((nums[0], nums[1], nums[2]))
+    } else {
+        None
+    }
+}
+
+/// Porta da "1.2.3.4:5678" o "[::1]:5678".
+fn addr_port(a: &str) -> Option<u16> {
+    a.rsplit(':').next()?.parse::<u16>().ok()
+}
+
+/// Connessioni TCP correnti da netstat -ano: (porta locale, porta remota, established, pid).
+pub fn netstat_tcp() -> Vec<(u16, u16, bool, u32)> {
+    let mut c = Command::new(sys_file("netstat.exe"));
+    c.args(["-ano"]);
+    c.stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null());
+    #[cfg(windows)]
+    c.creation_flags(CREATE_NO_WINDOW);
+    let mut out = Vec::new();
+    if let Ok(o) = c.output() {
+        let txt = String::from_utf8_lossy(&o.stdout);
+        for line in txt.lines() {
+            let tk: Vec<&str> = line.split_whitespace().collect();
+            if tk.len() < 5 || !tk[0].starts_with("TCP") {
+                continue;
+            }
+            let (Some(lp), Some(rp), Ok(pid)) = (addr_port(tk[1]), addr_port(tk[2]), tk[4].parse::<u32>()) else {
+                continue;
+            };
+            let est = tk[3].eq_ignore_ascii_case("ESTABLISHED");
+            out.push((lp, rp, est, pid));
+        }
+    }
+    out
+}
+
+// ---------------------------------------------------------------------------
 // Avvio processi
 // ---------------------------------------------------------------------------
 pub fn run_hidden(exe: &str, args: &[&str]) -> bool {
@@ -884,4 +941,19 @@ mod tests {
         assert!(sys_file("wsl.exe").to_lowercase().ends_with("system32\\wsl.exe"));
         assert!(powershell_exe().to_lowercase().contains("powershell"));
     }
+
+    #[test]
+    fn metriche_senza_panicare() {
+        // parsing porte (IPv4 e IPv6)
+        assert_eq!(addr_port("127.0.0.1:445"), Some(445));
+        assert_eq!(addr_port("[::1]:48010"), Some(48010));
+        assert_eq!(addr_port("senza-porta"), None);
+        // netstat: chiamata reale, nessun panico, righe con pid plausibile
+        let conns = netstat_tcp();
+        // le connessioni ESTABLISHED hanno sempre un PID; le voci in chiusura possono avere 0
+        assert!(conns.iter().all(|(_, _, est, pid)| !*est || *pid > 0));
+        // nvidia-smi puo' non esserci (CI): deve solo non andare in panico
+        let _ = gpu_mem();
+    }
+
 }

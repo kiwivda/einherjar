@@ -164,6 +164,12 @@ fn state_info() -> State {
     engine::load_state()
 }
 
+/// Cronologia delle corse Bench (per il confronto before/after).
+#[tauri::command]
+fn bench_history() -> Vec<engine::BenchRun> {
+    engine::load_bench_history()
+}
+
 // ---------------------------------------------------------------------------
 // Aggiornamenti
 // ---------------------------------------------------------------------------
@@ -361,12 +367,17 @@ fn cli_run(mode: Mode, args: &[String]) -> i32 {
     if json {
         con_print(&(serde_json::to_string_pretty(&s).unwrap_or_default() + "\n"));
     } else {
+        let vram = if s.vram_total_mb > 0 {
+            format!("VRAM libera: {} -> {} MB (su {})\n", s.vram_free_before_mb, s.vram_free_after_mb, s.vram_total_mb)
+        } else {
+            String::new()
+        };
         con_print(&format!(
-            "\n== {} {} ==\nProcessi: {} -> {}\nRAM libera: {} -> {} MB\nChiusi: {} processi (~{} MB), servizi fermati: {} (falliti {})\nFalliti: {} · cambiati: {} · esclusi: {}\nTempo: {}s\nLog: {}\n",
+            "\n== {} {} ==\nProcessi: {} -> {}\nRAM libera: {} -> {} MB\n{}Chiusi: {} processi (~{} MB), servizi fermati: {} (falliti {})\nFalliti: {} · cambiati: {} · esclusi: {}{}\nTempo: {}s\nLog: {}\n",
             if dry { "DRY-RUN" } else { "ESEGUITO" },
             if mode == Mode::Bench { "bench" } else { "gaming" },
-            s.before_count, s.after_count, s.before_free_mb, s.after_free_mb, s.killed, s.freed_mb, s.services, s.svc_failed,
-            s.failed, s.changed, s.excluded, s.elapsed_s, s.log_path
+            s.before_count, s.after_count, s.before_free_mb, s.after_free_mb, vram, s.killed, s.freed_mb, s.services, s.svc_failed,
+            s.failed, s.changed, s.excluded, if s.stream_guard { " · Streaming Guard attivo" } else { "" }, s.elapsed_s, s.log_path
         ));
     }
     0
@@ -491,6 +502,7 @@ Comandi:
   restore [--dry-run] [--json]
   audit | classify [--json]
   plan [gaming|bench]            anteprima JSON di cosa verrebbe chiuso
+  history                        cronologia corse Bench (confronto before/after)
   status
   svc table | svc <nome> [state|start|stop]
   ps [--json] [--session N] [--name PAT] [--sort name|pid|mem|session]
@@ -667,6 +679,11 @@ fn main() {
         "verify" => {
             std::process::exit(cli_verify(&args));
         }
+        "history" => {
+            let h = engine::load_bench_history();
+            con_print(&(serde_json::to_string_pretty(&h).unwrap_or_default() + "\n"));
+            std::process::exit(0);
+        }
         "plan" => {
             // einherjar.exe plan [gaming|bench] [--json] — anteprima senza eseguire nulla
             let cfg = engine::load_config();
@@ -715,6 +732,7 @@ fn main() {
             service_plan,
             service_table,
             state_info,
+            bench_history,
             check_update,
             apply_update,
             exit_now,

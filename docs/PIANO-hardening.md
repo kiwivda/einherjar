@@ -70,7 +70,7 @@ Anteprima/conferma (elenco escludibile per la singola corsa), stato sessione per
 Ripristino parziale), «Perché questa voce?», riepilogo con successi/saltati/falliti + retry, codici motore → i18n,
 accessibilità (≥12 px, Esc, focus, ARIA), polling solo a finestra visibile, screenshot README.
 
-### v1.0.0 — Feature
+### v1.0.0 — Feature — **FATTO** (solo Streaming Guard, report RAM/VRAM e confronto benchmark: per decisione dell'utente niente profili oltre Gaming/Bench e niente avvio automatico per gioco)
 Profili (Gaming/Bench/Streaming/Inferenza/Lavoro), avvio automatico per gioco + ripristino all'uscita,
 Streaming Guard, report RAM/VRAM prima-dopo, confronto benchmark before/after.
 

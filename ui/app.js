@@ -113,7 +113,12 @@ const I18N = {
     code_empty: "percorso vuoto", "code_too-long": "percorso troppo lungo", "code_not-absolute": "percorso non assoluto", "code_not-exe": "non è un eseguibile",
     "code_temp-dir": "cartella temporanea", "code_system-dir": "cartella di sistema", code_hermes: "Hermes (gestito a parte)", "code_no-restart": "escluso dal ripristino", code_missing: "file non trovato",
     resFailedL: "Falliti", resChangedL: "PID cambiati", resExcludedL: "Esclusi", resSvcFailL: "Servizi non fermati", resRetry: "Riprova", resSkippedL: "Saltate",
-    resRetryTip: "Riesegue la stessa modalità con le regole attuali", resPartialShort: "PARZIALE"
+    resRetryTip: "Riesegue la stessa modalità con le regole attuali", resPartialShort: "PARZIALE",
+    fGuard: "Streaming Guard", tipFGuard: "Se c'è un client collegato allo streaming (Apollo/Sunshine), non chiude il host di streaming",
+    resVram: "VRAM libera", resGuardOn: "Streaming Guard attivo: host di streaming lasciato aperto (client collegato).",
+    prevGuardNote: "Streaming Guard attivo: il host di streaming non verrà toccato.",
+    benchCmpTitle: "Confronto con il bench precedente", benchCmpPrev: "Corsa precedente", benchCmpRam: "RAM libera dopo", benchCmpVram: "VRAM libera dopo", benchCmpKilled: "Processi chiusi", benchCmpTime: "Tempo",
+    benchCmpNone: "Nessuna corsa Bench precedente registrata: questa diventa il riferimento."
   },
   en: {
     subtitle: "Gaming Mode", tabEasy: "Easy", tabAdv: "Advanced", tabLore: "Lore", tabHelp: "Manual", rerunOnboard: "Re-run onboarding",
@@ -227,7 +232,12 @@ const I18N = {
     code_empty: "empty path", "code_too-long": "path too long", "code_not-absolute": "relative path", "code_not-exe": "not an executable",
     "code_temp-dir": "temp folder", "code_system-dir": "system folder", code_hermes: "Hermes (handled separately)", "code_no-restart": "excluded from restore", code_missing: "file not found",
     resFailedL: "Failed", resChangedL: "PID changed", resExcludedL: "Excluded", resSvcFailL: "Services not stopped", resRetry: "Retry", resSkippedL: "Skipped",
-    resRetryTip: "Runs the same mode again with current rules", resPartialShort: "PARTIAL"
+    resRetryTip: "Runs the same mode again with current rules", resPartialShort: "PARTIAL",
+    fGuard: "Streaming Guard", tipFGuard: "If a streaming client is connected (Apollo/Sunshine), the streaming host is never closed",
+    resVram: "Free VRAM", resGuardOn: "Streaming Guard active: streaming host left open (client connected).",
+    prevGuardNote: "Streaming Guard active: the streaming host will not be touched.",
+    benchCmpTitle: "Comparison with previous bench", benchCmpPrev: "Previous run", benchCmpRam: "Free RAM after", benchCmpVram: "Free VRAM after", benchCmpKilled: "Processes closed", benchCmpTime: "Time",
+    benchCmpNone: "No previous Bench run recorded: this one becomes the baseline."
   }
 };
 
@@ -351,7 +361,7 @@ function renderPreview() {
   if (p.hermes) extra.push(`<label class="prev-row"><input type="checkbox" checked data-excl="hermes" /><span class="nm">${tr("prevHermes")}</span></label>`);
   if (extra.length) parts.push(`<div class="prev-group"><h3>${tr("prevExtras")}</h3>${extra.join("")}</div>`);
   parts.push(`<div class="prev-group"><h3>${tr("prevServices")} — ${p.services.length}</h3>${p.services.length ? p.services.map(row).join("") : `<div class="prev-none">${tr("prevNone")}</div>`}</div>`);
-  $("prevBody").innerHTML = parts.join("") + `<div class="prev-none">${tr("prevExcludedNote")}</div>`;
+  $("prevBody").innerHTML = parts.join("") + `<div class="prev-none">${tr("prevExcludedNote")}</div>` + (p.guard_active ? `<div class="prev-none"><b>${tr("prevGuardNote")}</b></div>` : "");
   decorateChecks($("prevBody"));
   $("prevBody").querySelectorAll("input[data-excl]").forEach(cb => cb.addEventListener("change", updatePrevSummary));
   $("prevTitle").textContent = (mode === "bench" ? tr("cardBench") : tr("cardGaming")) + " — " + tr("prevTitle");
@@ -928,6 +938,7 @@ einherjar.exe --version</pre>
       <li>Servizi non fermati (<code>svc-skip</code> / <code>svc-fail</code>) = manca l'amministratore → «Riavvia come amministratore».</li>
       <li><b>Apollo / Sunshine</b> che non si chiude: l'host è <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (servizio <code>ApolloService</code>). Gira come SYSTEM, quindi serve l'amministratore; con «Tieni Apollo/Sunshine» spento Einherjar ora li chiude tutti e tre (log <code>kill</code> / <code>svc</code>).</li>
       <li><code>kill-fail</code> nel log: il processo non si è lasciato chiudere (di solito di SYSTEM senza amministratore).</li>
+      <li><b>Streaming Guard</b> (Azioni rapide, acceso di default): se un client è collegato ad Apollo/Sunshine (porte 47984–48010 con connessione attiva) il host di streaming e il suo servizio non vengono mai chiusi. In Bench il riepilogo confronta RAM/VRAM libera dopo, processi chiusi e tempo con la corsa Bench precedente (<code>einherjar.exe history</code>).</li>
       <li><b>Anteprima e conferma</b>: Kill/Bench aprono prima un'anteprima con caselle; le voci senza spunta restano attive solo per quella corsa (<code>--exclude a,b</code> da CLI). Il <code>?</code> accanto alla classe spiega il perché; in alto il badge mostra Pronto / Gaming / Bench / Ripristino parziale; <code>Esc</code> chiude le finestre; testo minimo 12 px.</li>
       <li><b>Identità verificata</b>: prima di chiudere, Einherjar ricontrolla creation time ed eseguibile sullo stesso handle con cui termina; un PID riusato viene segnalato come <code>target-changed</code> e lasciato stare.</li>
       <li><b>Stop servizi con motivo</b>: esiti SCM nel log (<code>stopped</code>, <code>already-stopped</code>, <code>access-denied</code>, <code>cannot-stop</code>, <code>stop-timeout</code>, <code>dependent-running</code>…); command line spenta di default, mascherata se attivata, log ruotati dopo 30 giorni / 10 MB.</li>
@@ -1020,6 +1031,7 @@ einherjar.exe --version</pre>
       <li>Services not stopped (<code>svc-skip</code> / <code>svc-fail</code>) = missing administrator → «Restart as administrator».</li>
       <li><b>Apollo / Sunshine</b> not closing: the host is <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (service <code>ApolloService</code>). It runs as SYSTEM, so it needs administrator; with «Keep Apollo/Sunshine» off Einherjar now kills all three (log <code>kill</code> / <code>svc</code>).</li>
       <li><code>kill-fail</code> in the log: the process refused to close (usually SYSTEM-owned without administrator).</li>
+      <li><b>Streaming Guard</b> (Quick actions, on by default): if a streaming client is connected to Apollo/Sunshine (ports 47984–48010 with an established connection), the streaming host and its service are never closed. In Bench the summary compares RAM/VRAM free after, closed processes and time with the previous Bench run (<code>einherjar.exe history</code>).</li>
       <li><b>Preview &amp; confirmation</b>: Kill/Bench first open a preview with tick boxes; unticked items stay open for that run only (<code>--exclude a,b</code> in CLI). <code>? </code> next to a class explains why; the top badge shows Ready / Gaming / Bench / Partial restore; <code>Esc</code> closes dialogs; on-screen text is at least 12 px.</li>
       <li><b>Verified identity</b>: before closing, Einherjar re-checks creation time and executable on the same handle it terminates; a reused PID is reported as <code>target-changed</code> and left alone.</li>
       <li><b>Service stops with reason</b>: SCM outcome codes (<code>stopped</code>, <code>already-stopped</code>, <code>access-denied</code>, <code>cannot-stop</code>, <code>stop-timeout</code>, <code>dependent-running</code>…) in the log; command line is off by default, redacted when enabled, logs rotate after 30 days / 10 MB.</li>
@@ -1223,6 +1235,25 @@ function noteList(arr) {
   }).join(", ");
 }
 
+// Confronto con la corsa Bench precedente: RAM/VRAM libera dopo, processi chiusi, tempo.
+function renderBenchCompare(s) {
+  const p = s.bench_prev;
+  if (!p) return `<div class="wide">${tr("benchCmpTitle")}: ${tr("benchCmpNone")}</div>`;
+  const gb = (mb) => (mb / 1024).toFixed(1);
+  const d = (now, prev, unit) => {
+    const delta = now - prev;
+    const sign = delta > 0 ? "+" : "";
+    return `${now}${unit ? " " + unit : ""} <span class="muted">(${sign}${delta}${unit ? " " + unit : ""} · ${tr("benchCmpPrev")} ${prev}${unit ? " " + unit : ""})</span>`;
+  };
+  const rows = [];
+  rows.push(`<div><span class="k">${tr("benchCmpRam")}:</span> ${d(s.after_free_mb, p.after_free_mb, "MB")} · ${gb(s.after_free_mb)} GB</div>`);
+  if (s.vram_total_mb > 0 && p.vram_free_after_mb > 0) {
+    rows.push(`<div><span class="k">${tr("benchCmpVram")}:</span> ${d(s.vram_free_after_mb, p.vram_free_after_mb, "MB")}</div>`);
+  }
+  rows.push(`<div><span class="k">${tr("benchCmpKilled")}:</span> ${d(s.killed, p.killed, "")} · <span class="k">${tr("benchCmpTime")}:</span> ${d(s.elapsed_s, p.elapsed_s, "s")}</div>`);
+  return `<div class="wide"><b>${tr("benchCmpTitle")}</b> <span class="muted">(${tr("benchCmpPrev")}: ${escHtml((p.ts || "").slice(0, 16).replace("T", " "))})</span><br>${rows.join("")}</div>`;
+}
+
 function renderResult() {
   const box = $("result");
   const r = window.__lastResult;
@@ -1239,8 +1270,11 @@ function renderResult() {
       <div class="cell"><div class="k">${tr("resKilled")}</div><div class="v">${s.killed} (${s.services} ${tr("resSvc").toLowerCase()})</div></div>
       <div class="cell"><div class="k">${tr("resFreed")}</div><div class="v">${(s.freed_mb / 1024).toFixed(1)} GB</div></div>
       <div class="cell"><div class="k">${tr("resTime")}</div><div class="v">${s.elapsed_s}s</div></div>
-      <div class="wide">${tr("resFree")}: ${(s.before_free_mb / 1024).toFixed(1)} → ${(s.after_free_mb / 1024).toFixed(1)} GB · ${tr("logPath")}: ${s.log_path}${s.dry_run ? " · " + tr("dryNote") : ""}${cfg && cfg.flags.keep_hermes ? " · Hermes tenuto (flag)" : ""}</div>
+      ${s.vram_total_mb > 0 ? `<div class="cell"><div class="k">${tr("resVram")}</div><div class="v">${(s.vram_free_before_mb / 1024).toFixed(1)} → ${(s.vram_free_after_mb / 1024).toFixed(1)} GB</div></div>` : ""}
+      <div class="wide">${tr("resFree")}: ${(s.before_free_mb / 1024).toFixed(1)} → ${(s.after_free_mb / 1024).toFixed(1)} GB${s.vram_total_mb > 0 ? ` · VRAM ${(s.vram_free_before_mb / 1024).toFixed(1)} → ${(s.vram_free_after_mb / 1024).toFixed(1)} / ${(s.vram_total_mb / 1024).toFixed(1)} GB` : ""} · ${tr("logPath")}: ${s.log_path}${s.dry_run ? " · " + tr("dryNote") : ""}${cfg && cfg.flags.keep_hermes ? " · Hermes tenuto (flag)" : ""}</div>
+      ${s.stream_guard ? `<div class="wide">${tr("resGuardOn")}</div>` : ""}
       ${s.admin === false && !s.dry_run ? `<div class="wide warnline">${tr("resNoAdmin")}</div>` : ""}
+      ${s.mode === "bench" ? renderBenchCompare(s) : ""}
       <div class="res-actions">
         <span class="wide" style="flex:1;text-align:left">${tr("resFailedL")}: ${s.failed || 0} · ${tr("resChangedL")}: ${s.changed || 0} · ${tr("resExcludedL")}: ${s.excluded || 0} · ${tr("resSvcFailL")}: ${s.svc_failed || 0}</span>
         ${(s.failed || s.changed) ? `<button id="resRetry" class="btn small" title="${tr("resRetryTip")}">${tr("resRetry")}</button>` : ""}
@@ -1330,7 +1364,7 @@ function openUpdateModal() {
 async function boot() {
   try { cfg = await window.__TAURI__.core.invoke("get_config");
     normalizeChips(); } catch (e) { cfg = null; bootWarn = String((e && e.message) ? e.message : e); }
-  if (!cfg) cfg = { lang: "it", flags: { keep_overlay: true, keep_hermes: false, keep_edge: false, kill_steam: false, keep_streaming: false }, extra_kill: [], extra_keep: [], extra_bench: [], chips: [], onboarded: true };
+  if (!cfg) cfg = { lang: "it", flags: { keep_overlay: true, keep_hermes: false, keep_edge: false, kill_steam: false, keep_streaming: false }, extra_kill: [], extra_keep: [], extra_bench: [], chips: [], onboarded: true, stream_guard: true };
   cfg.extra_kill = cfg.extra_kill || []; cfg.extra_keep = cfg.extra_keep || []; cfg.extra_bench = cfg.extra_bench || []; cfg.extra_keep_svc = cfg.extra_keep_svc || []; cfg.chips = cfg.chips || [];
   lang = cfg.lang || "it";
   applyLang();
@@ -1390,7 +1424,7 @@ async function boot() {
     await refreshSvcs();
   });
 
-  document.querySelectorAll("#fOverlay,#fHermes,#fEdge,#fSteam,#fStream,#fDocker,#fWsl,#fLogCmd").forEach(el => {
+  document.querySelectorAll("#fOverlay,#fHermes,#fEdge,#fSteam,#fStream,#fDocker,#fWsl,#fLogCmd,#fGuard").forEach(el => {
     el.addEventListener("change", async () => {
       cfg.flags.keep_overlay = $("fOverlay").checked;
       cfg.flags.keep_hermes = $("fHermes").checked;
@@ -1400,6 +1434,7 @@ async function boot() {
       cfg.flags.kill_docker = $("fDocker").checked;
       cfg.flags.kill_wsl = $("fWsl").checked;
       cfg.log_cmd = $("fLogCmd").checked;
+      cfg.stream_guard = $("fGuard").checked;
       await saveCfg();
       refreshRows(); renderChips();
     });
@@ -1510,6 +1545,7 @@ function applyCfgToInputs() {
   $("fDocker").checked = cfg.flags.kill_docker !== false;
   $("fWsl").checked = cfg.flags.kill_wsl !== false;
   $("fLogCmd").checked = !!cfg.log_cmd;
+  $("fGuard").checked = cfg.stream_guard !== false;
 }
 
 window.addEventListener("DOMContentLoaded", boot);
