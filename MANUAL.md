@@ -109,6 +109,23 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
 - **CLI**: `einherjar.exe --help` elenca comandi e codici di uscita (0 ok, 1 errore, 2 uso, 3 lock occupato,
   5 ripristino parziale); `einherjar.exe ps --json --session 1 --sort mem --name chrome` per ispezionare i processi.
 
+
+### Anteprima, stato, accessibilità (dalla 0.13.0)
+
+- **Anteprima e conferma**: cliccando Kill 'em All o Bench 'em All (senza Dry run) si apre l'anteprima di ciò che
+  verrebbe chiuso (programmi, servizi, azioni Docker/WSL/Hermes). Ogni riga ha una casella: toglierla esclude quella voce
+  **solo per questa esecuzione** (il servizio non viene fermato, il programma non viene chiuso). Il riepilogo in alto
+  conta i processi e i servizi selezionati; «Esegui» parte, la X chiude senza fare nulla. Da CLI: `--exclude nome,nome`.
+- **Stato sessione** (badge in alto): Pronto · Gaming attivo · Bench attivo · Ripristino parziale.
+- **«Perché questa voce?»**: il pulsante `?` accanto alla classe, in Advanced, dice in una riga il motivo della
+  classificazione (regola utente, lista integrata, denylist, gestito, nuovo…) e cosa succederebbe adesso.
+- **Riepilogo**: oltre a processi/RAM/tempo mostra Falliti, PID cambiati, Esclusi e Servizi non fermati; il pulsante
+  **Riprova** riesegue la stessa modalità. Nel ripristino parziale le note sono tradotte (es. «ancora fermo»,
+  «file non trovato»).
+- **Accessibilità**: testo minimo 12 px, `Esc` chiude anteprima/aggiornamenti/perché (non l'onboarding obbligatorio),
+  focus visibile su pulsanti e campi, ruoli ARIA sulle finestre modali, stato in `aria-live`, aggiornamento delle
+  statistiche solo a finestra visibile.
+
 ### Advanced: due linguette — Programmi e Servizi
 
 In cima alla scheda Advanced ci sono due linguette:

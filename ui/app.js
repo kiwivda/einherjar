@@ -92,7 +92,28 @@ const I18N = {
     updErrPrefix: "Non riuscito: ",
     tipVer: "Controlla gli aggiornamenti", tipVerNew: "Aggiornamento disponibile: ",
     tipUpdGo: "Scarica, sostituisce l'exe e riavvia", tipUpdCheck: "Rilegge l'ultima release su GitHub",
-    tipUpdOpen: "Apre la pagina della release nel browser", tipUpdClose: "Chiude senza aggiornare"
+    tipUpdOpen: "Apre la pagina della release nel browser", tipUpdClose: "Chiude senza aggiornare",
+    sessReady: "Pronto", sessGaming: "Gaming attivo", sessBench: "Bench attivo", sessPartial: "Ripristino parziale",
+    tipSessReady: "Nessuna sessione attiva", tipSessGaming: "Gaming attivo: ripristina quando hai finito", tipSessBench: "Bench attivo: ripristina a misure finite", tipSessPartial: "Ripristino incompleto: riprova il ripristino",
+    prevTitle: "Anteprima: cosa verrà chiuso", prevRun: "Esegui", tipPrevRun: "Esegue con le voci spuntate (togli la spunta per escludere solo stavolta)",
+    prevApps: "Programmi", prevServices: "Servizi di Windows", prevExtras: "Azioni", prevNone: "Niente da chiudere in questa modalità.",
+    prevDocker: "Docker Desktop: chiusura pulita", prevWsl: "WSL: spegnimento", prevHermes: "Hermes: chiusura",
+    prevSummary: "Spuntati: {n} processi (~{mb} MB), {s} servizi", prevExcludedNote: "Le voci senza spunta restano attive solo per questa esecuzione.",
+    whyTitle: "Perché questa voce?", whyClass: "Classe", whyReason: "Motivo", whyLive: "Decisione adesso",
+    whyLiveKill: "In Gaming verrebbe chiuso.", whyLiveBench: "Chiuso solo in modalità Bench.", whyLiveKeep: "Resta aperto.",
+    whyLiveCond: "Dipende dall'interruttore in Azioni rapide:", whyLiveNowKeep: "adesso resta aperto.", whyLiveNowKill: "adesso verrebbe chiuso.", tipWhy: "Perché è in questa classe?",
+    "why_bench-user": "Marcato Bench da te (regola utente).", "why_bench-list": "Strumento di misura nella lista Bench integrata.",
+    "why_keep-user": "Regola utente: tieni aperto.", "why_kill-user": "Regola utente: chiudi.",
+    "why_deny-list": "Protetto: processo di sistema, sicurezza o utility di monitoraggio protetta.",
+    "why_kill-list": "Nella lista dei programmi da chiudere.", "why_cond-flag": "Deciso dall'interruttore in Azioni rapide.",
+    "why_no-restart": "Gestito: componente di Windows o di un'app (overlay/WebView), non si chiude.",
+    why_known: "Conosciuto ma non in lista da chiudere: resta aperto.", why_new: "Non riconosciuto: resta aperto finché non gli assegni una regola.",
+    "code_not-in-lists": "non previsto dalle liste", "code_request-start": "parte su richiesta", "code_still-stopped": "ancora fermo",
+    "code_already-running": "già in esecuzione", "code_docker-missing": "non installato",
+    code_empty: "percorso vuoto", "code_too-long": "percorso troppo lungo", "code_not-absolute": "percorso non assoluto", "code_not-exe": "non è un eseguibile",
+    "code_temp-dir": "cartella temporanea", "code_system-dir": "cartella di sistema", code_hermes: "Hermes (gestito a parte)", "code_no-restart": "escluso dal ripristino", code_missing: "file non trovato",
+    resFailedL: "Falliti", resChangedL: "PID cambiati", resExcludedL: "Esclusi", resSvcFailL: "Servizi non fermati", resRetry: "Riprova", resSkippedL: "Saltate",
+    resRetryTip: "Riesegue la stessa modalità con le regole attuali", resPartialShort: "PARZIALE"
   },
   en: {
     subtitle: "Gaming Mode", tabEasy: "Easy", tabAdv: "Advanced", tabLore: "Lore", tabHelp: "Manual", rerunOnboard: "Re-run onboarding",
@@ -185,7 +206,28 @@ const I18N = {
     updErrPrefix: "Failed: ",
     tipVer: "Check for updates", tipVerNew: "Update available: ",
     tipUpdGo: "Downloads, swaps the exe and restarts", tipUpdCheck: "Re-reads the latest release on GitHub",
-    tipUpdOpen: "Opens the release page in the browser", tipUpdClose: "Closes without updating"
+    tipUpdOpen: "Opens the release page in the browser", tipUpdClose: "Closes without updating",
+    sessReady: "Ready", sessGaming: "Gaming active", sessBench: "Bench active", sessPartial: "Partial restore",
+    tipSessReady: "No active session", tipSessGaming: "Gaming active: restore when you are done", tipSessBench: "Bench active: restore when measurements are done", tipSessPartial: "Restore incomplete: retry the restore",
+    prevTitle: "Preview: what will be closed", prevRun: "Run", tipPrevRun: "Runs the ticked items (untick to skip for this run only)",
+    prevApps: "Programs", prevServices: "Windows services", prevExtras: "Actions", prevNone: "Nothing to close in this mode.",
+    prevDocker: "Docker Desktop: clean quit", prevWsl: "WSL: shut down", prevHermes: "Hermes: close",
+    prevSummary: "Ticked: {n} processes (~{mb} MB), {s} services", prevExcludedNote: "Unticked items stay open for this run only.",
+    whyTitle: "Why this item?", whyClass: "Class", whyReason: "Reason", whyLive: "Decision now",
+    whyLiveKill: "Would be closed in Gaming.", whyLiveBench: "Closed in Bench mode only.", whyLiveKeep: "Stays open.",
+    whyLiveCond: "Depends on the switch in Quick actions:", whyLiveNowKeep: "right now it stays open.", whyLiveNowKill: "right now it would be closed.", tipWhy: "Why is it in this class?",
+    "why_bench-user": "Marked Bench by you (user rule).", "why_bench-list": "Measurement tool in the built-in Bench list.",
+    "why_keep-user": "User rule: keep open.", "why_kill-user": "User rule: close.",
+    "why_deny-list": "Protected: system process, security or protected monitoring utility.",
+    "why_kill-list": "In the list of programs to close.", "why_cond-flag": "Decided by the switch in Quick actions.",
+    "why_no-restart": "Managed: Windows or app component (overlay/WebView), not closed.",
+    why_known: "Known but not in a close list: stays open.", why_new: "Unrecognised: stays open until you give it a rule.",
+    "code_not-in-lists": "not in the lists", "code_request-start": "start on demand", "code_still-stopped": "still stopped",
+    "code_already-running": "already running", "code_docker-missing": "not installed",
+    code_empty: "empty path", "code_too-long": "path too long", "code_not-absolute": "relative path", "code_not-exe": "not an executable",
+    "code_temp-dir": "temp folder", "code_system-dir": "system folder", code_hermes: "Hermes (handled separately)", "code_no-restart": "excluded from restore", code_missing: "file not found",
+    resFailedL: "Failed", resChangedL: "PID changed", resExcludedL: "Excluded", resSvcFailL: "Services not stopped", resRetry: "Retry", resSkippedL: "Skipped",
+    resRetryTip: "Runs the same mode again with current rules", resPartialShort: "PARTIAL"
   }
 };
 
@@ -210,6 +252,8 @@ function applyLang() {
   if (svcRows.length) renderSvcTable();
   const um = $("updModal");
   if (um && !um.classList.contains("hidden")) renderUpdateModal(false);
+  if (!$("prevModal").classList.contains("hidden")) renderPreview();
+  if (!$("whyModal").classList.contains("hidden")) renderWhy();
   $("langBtn").textContent = lang.toUpperCase();
   renderBadge(); renderBanner(); renderChips(); renderResult(); renderRows();
   if (view === "lore") renderLore();
@@ -223,6 +267,106 @@ function renderBadge() {
   b.className = "badge " + (sys.admin ? "ok" : "warn");
   b.textContent = sys.admin ? tr("adminOk") : tr("adminNo");
   $("elevBtn").classList.toggle("hidden", !!sys.admin);
+  const sb = $("sessBadge");
+  if (sb) {
+    let key = "sessReady", tip = "tipSessReady", cl = "ok";
+    if (sys.state_active && sys.state_partial) { key = "sessPartial"; tip = "tipSessPartial"; cl = "hot"; }
+    else if (sys.state_active && sys.state_bench) { key = "sessBench"; tip = "tipSessBench"; cl = "warn"; }
+    else if (sys.state_active) { key = "sessGaming"; tip = "tipSessGaming"; cl = "warn"; }
+    sb.className = "badge " + cl;
+    sb.textContent = tr(key);
+    sb.title = tr(tip);
+  }
+}
+
+// ---- modali: apertura/chiusura con focus e ARIA ----
+function openModal(el) {
+  if (!el) return;
+  lastFocus = document.activeElement;
+  el.classList.remove("hidden");
+  const f = el.querySelector("button, input, select, [tabindex]");
+  if (f) setTimeout(() => { try { f.focus(); } catch (e) {} }, 30);
+}
+function closeModal(el) {
+  if (!el) return;
+  el.classList.add("hidden");
+  if (lastFocus && lastFocus.focus) { try { lastFocus.focus(); } catch (e) {} }
+  lastFocus = null;
+}
+
+// ---- "Perché questa voce?" ----
+function whyLive(r) {
+  if (r.class === "cond") {
+    const st = condState(r.name);
+    return { text: tr("whyLiveCond") + " " + (st === "keep" ? tr("whyLiveNowKeep") : tr("whyLiveNowKill")), bad: st === "kill" };
+  }
+  if (r.class === "kill") return { text: tr("whyLiveKill"), bad: true };
+  if (r.class === "bench") return { text: tr("whyLiveBench"), bad: true };
+  return { text: tr("whyLiveKeep"), bad: false };
+}
+function renderWhy() {
+  const r = (rows || []).find(x => x.name === whyName);
+  if (!r) return;
+  const reasonKey = "why_" + (r.reason || "new");
+  const reason = tr(reasonKey) === reasonKey ? escHtml(r.reason || "") : tr(reasonKey);
+  const live = whyLive(r);
+  $("whyTitle").textContent = r.name + " — " + tr("whyTitle");
+  $("whyBody").innerHTML = `
+    <ul class="why-list">
+      <li><span class="why-k">${tr("whyClass")}:</span> ${badgeFor(r)}</li>
+      <li><span class="why-k">${tr("whyReason")}:</span> ${reason}</li>
+    </ul>
+    <div class="why-live ${live.bad ? "bad" : ""}"><b>${tr("whyLive")}:</b> ${escHtml(live.text)}</div>`;
+}
+function openWhy(name) {
+  whyName = name;
+  renderWhy();
+  openModal($("whyModal"));
+}
+
+// ---- anteprima/conferma con esclusione per la singola corsa ----
+async function openPreview(mode) {
+  if (busy) return;
+  if ($("chkDry").checked) { doRun(mode, []); return; }
+  let p;
+  try {
+    p = await window.__TAURI__.core.invoke("plan_preview", { mode });
+  } catch (e) {
+    doRun(mode, []);
+    return;
+  }
+  prevState = { mode, p };
+  renderPreview();
+  openModal($("prevModal"));
+}
+function renderPreview() {
+  if (!prevState) return;
+  const { mode, p } = prevState;
+  const row = (it) => `<label class="prev-row"><input type="checkbox" checked data-excl="${escHtml(it.name)}" /><span class="nm">${escHtml(it.name)}${it.count > 1 ? " ×" + it.count : ""}</span><span class="mb">${it.mb ? it.mb + " MB" : ""}</span></label>`;
+  const parts = [];
+  parts.push(`<div class="prev-group"><h3>${tr("prevApps")} — ${p.apps.length}</h3>${p.apps.length ? p.apps.map(row).join("") : `<div class="prev-none">${tr("prevNone")}</div>`}</div>`);
+  const extra = [];
+  if (p.docker) extra.push(`<label class="prev-row"><input type="checkbox" checked data-excl="docker" /><span class="nm">${tr("prevDocker")}</span></label>`);
+  if (p.wsl) extra.push(`<label class="prev-row"><input type="checkbox" checked data-excl="wsl" /><span class="nm">${tr("prevWsl")}</span></label>`);
+  if (p.hermes) extra.push(`<label class="prev-row"><input type="checkbox" checked data-excl="hermes" /><span class="nm">${tr("prevHermes")}</span></label>`);
+  if (extra.length) parts.push(`<div class="prev-group"><h3>${tr("prevExtras")}</h3>${extra.join("")}</div>`);
+  parts.push(`<div class="prev-group"><h3>${tr("prevServices")} — ${p.services.length}</h3>${p.services.length ? p.services.map(row).join("") : `<div class="prev-none">${tr("prevNone")}</div>`}</div>`);
+  $("prevBody").innerHTML = parts.join("") + `<div class="prev-none">${tr("prevExcludedNote")}</div>`;
+  decorateChecks($("prevBody"));
+  $("prevBody").querySelectorAll("input[data-excl]").forEach(cb => cb.addEventListener("change", updatePrevSummary));
+  $("prevTitle").textContent = (mode === "bench" ? tr("cardBench") : tr("cardGaming")) + " — " + tr("prevTitle");
+  updatePrevSummary();
+}
+function updatePrevSummary() {
+  if (!prevState) return;
+  const { p } = prevState;
+  const sel = new Set();
+  document.querySelectorAll("#prevBody input[data-excl]:checked").forEach(cb => sel.add(cb.dataset.excl.toLowerCase()));
+  let n = 0, mb = 0, sv = 0;
+  p.apps.forEach(a => { if (sel.has(a.name.toLowerCase())) { n += a.count; mb += a.mb; } });
+  p.services.forEach(x => { if (sel.has(x.name.toLowerCase())) sv++; });
+  const el = $("prevSum");
+  if (el) el.textContent = tr("prevSummary").replace("{n}", n).replace("{mb}", mb).replace("{s}", sv);
 }
 
 function renderBanner() {
@@ -518,7 +662,7 @@ function renderRows() {
     </div>`;
     return `<tr>
       <td>${nm}${inKill ? " *" : ""}${inKeep ? " †" : ""}</td>
-      <td>${badgeFor(r)}</td>
+      <td>${badgeFor(r)}<button class="why-btn" data-why="${nm}" title="${tr("tipWhy")}" aria-label="${tr("tipWhy")}">?</button></td>
       <td class="num">${r.count}</td>
       <td class="num">${r.mb}</td>
       <td class="path" title="${escHtml(r.path || "")}">${escHtml(r.path || "")}</td>
@@ -565,6 +709,10 @@ async function refreshStats() {
 
 let svcRows = [];
 let advTab = "prog";
+let prevState = null;
+let whyName = null;
+let lastRunMode = "gaming";
+let lastFocus = null;
 
 async function refreshSvcs() {
   try {
@@ -780,6 +928,7 @@ einherjar.exe --version</pre>
       <li>Servizi non fermati (<code>svc-skip</code> / <code>svc-fail</code>) = manca l'amministratore → «Riavvia come amministratore».</li>
       <li><b>Apollo / Sunshine</b> che non si chiude: l'host è <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (servizio <code>ApolloService</code>). Gira come SYSTEM, quindi serve l'amministratore; con «Tieni Apollo/Sunshine» spento Einherjar ora li chiude tutti e tre (log <code>kill</code> / <code>svc</code>).</li>
       <li><code>kill-fail</code> nel log: il processo non si è lasciato chiudere (di solito di SYSTEM senza amministratore).</li>
+      <li><b>Anteprima e conferma</b>: Kill/Bench aprono prima un'anteprima con caselle; le voci senza spunta restano attive solo per quella corsa (<code>--exclude a,b</code> da CLI). Il <code>?</code> accanto alla classe spiega il perché; in alto il badge mostra Pronto / Gaming / Bench / Ripristino parziale; <code>Esc</code> chiude le finestre; testo minimo 12 px.</li>
       <li><b>Identità verificata</b>: prima di chiudere, Einherjar ricontrolla creation time ed eseguibile sullo stesso handle con cui termina; un PID riusato viene segnalato come <code>target-changed</code> e lasciato stare.</li>
       <li><b>Stop servizi con motivo</b>: esiti SCM nel log (<code>stopped</code>, <code>already-stopped</code>, <code>access-denied</code>, <code>cannot-stop</code>, <code>stop-timeout</code>, <code>dependent-running</code>…); command line spenta di default, mascherata se attivata, log ruotati dopo 30 giorni / 10 MB.</li>
       <li><b>Aggiornamenti firmati</b>: ogni release è firmata con minisign; l'app verifica la firma prima di installare e torna all'exe precedente se il nuovo non parte. <code>einherjar.exe verify file.exe</code> per il controllo a mano.</li>
@@ -871,6 +1020,7 @@ einherjar.exe --version</pre>
       <li>Services not stopped (<code>svc-skip</code> / <code>svc-fail</code>) = missing administrator → «Restart as administrator».</li>
       <li><b>Apollo / Sunshine</b> not closing: the host is <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (service <code>ApolloService</code>). It runs as SYSTEM, so it needs administrator; with «Keep Apollo/Sunshine» off Einherjar now kills all three (log <code>kill</code> / <code>svc</code>).</li>
       <li><code>kill-fail</code> in the log: the process refused to close (usually SYSTEM-owned without administrator).</li>
+      <li><b>Preview &amp; confirmation</b>: Kill/Bench first open a preview with tick boxes; unticked items stay open for that run only (<code>--exclude a,b</code> in CLI). <code>? </code> next to a class explains why; the top badge shows Ready / Gaming / Bench / Partial restore; <code>Esc</code> closes dialogs; on-screen text is at least 12 px.</li>
       <li><b>Verified identity</b>: before closing, Einherjar re-checks creation time and executable on the same handle it terminates; a reused PID is reported as <code>target-changed</code> and left alone.</li>
       <li><b>Service stops with reason</b>: SCM outcome codes (<code>stopped</code>, <code>already-stopped</code>, <code>access-denied</code>, <code>cannot-stop</code>, <code>stop-timeout</code>, <code>dependent-running</code>…) in the log; command line is off by default, redacted when enabled, logs rotate after 30 days / 10 MB.</li>
       <li><b>Signed updates</b>: every release is signed with minisign; the app verifies the signature before installing and rolls back to the previous exe if the new one does not start. <code>einherjar.exe verify file.exe</code> checks by hand.</li>
@@ -1020,13 +1170,14 @@ function showProgress(show) {
   if (show) { $("pLog").textContent = ""; $("pFill").style.width = "0%"; $("pPct").textContent = "0%"; }
 }
 
-async function doRun(mode) {
+async function doRun(mode, exclude) {
   if (busy) return;
   const dry = $("chkDry").checked;
+  lastRunMode = mode;
   setBusy(true); showProgress(true); $("result").classList.add("hidden");
   window.__lastResult = null;
   try {
-    const s = await window.__TAURI__.core.invoke("run_mode", { mode, dryRun: dry });
+    const s = await window.__TAURI__.core.invoke("run_mode", { mode, dryRun: dry, exclude: exclude || [] });
     window.__lastResult = { kind: "run", data: s };
     finishBar(lang === "it" ? "fatto" : "done");
     renderResult();
@@ -1063,6 +1214,15 @@ async function doRestore() {
   refreshRows();
 }
 
+// Note del ripristino: {name, code} -> "nome (motivo tradotto)"
+function noteList(arr) {
+  return (arr || []).map(n => {
+    const k = "code_" + n.code;
+    const label = tr(k) === k ? escHtml(n.code) : tr(k);
+    return `${escHtml(n.name)} (${escHtml(label)})`;
+  }).join(", ");
+}
+
 function renderResult() {
   const box = $("result");
   const r = window.__lastResult;
@@ -1080,15 +1240,20 @@ function renderResult() {
       <div class="cell"><div class="k">${tr("resFreed")}</div><div class="v">${(s.freed_mb / 1024).toFixed(1)} GB</div></div>
       <div class="cell"><div class="k">${tr("resTime")}</div><div class="v">${s.elapsed_s}s</div></div>
       <div class="wide">${tr("resFree")}: ${(s.before_free_mb / 1024).toFixed(1)} → ${(s.after_free_mb / 1024).toFixed(1)} GB · ${tr("logPath")}: ${s.log_path}${s.dry_run ? " · " + tr("dryNote") : ""}${cfg && cfg.flags.keep_hermes ? " · Hermes tenuto (flag)" : ""}</div>
-      ${s.admin === false && !s.dry_run ? `<div class="wide warnline">${tr("resNoAdmin")}</div>` : ""}`;
+      ${s.admin === false && !s.dry_run ? `<div class="wide warnline">${tr("resNoAdmin")}</div>` : ""}
+      <div class="res-actions">
+        <span class="wide" style="flex:1;text-align:left">${tr("resFailedL")}: ${s.failed || 0} · ${tr("resChangedL")}: ${s.changed || 0} · ${tr("resExcludedL")}: ${s.excluded || 0} · ${tr("resSvcFailL")}: ${s.svc_failed || 0}</span>
+        ${(s.failed || s.changed) ? `<button id="resRetry" class="btn small" title="${tr("resRetryTip")}">${tr("resRetry")}</button>` : ""}
+      </div>`;
   } else {
     const o = r.data;
     box.innerHTML = `
-      <div class="cell"><div class="k">${tr("restoredOk")}</div><div class="v">${o.dry_run ? "DRY-RUN" : "OK"}</div></div>
+      <div class="cell"><div class="k">${tr("restoredOk")}</div><div class="v">${o.dry_run ? "DRY-RUN" : (o.partial ? tr("resPartialShort") : "OK")}</div></div>
       <div class="cell"><div class="k">${tr("restoredSvc")}</div><div class="v">${o.services_ok.length}</div></div>
       <div class="cell"><div class="k">${tr("restoredApps")}</div><div class="v">${o.apps.length}</div></div>
       <div class="cell"><div class="k">${tr("resTime")}</div><div class="v">${o.elapsed_s}s</div></div>
-      <div class="wide">${escHtml(o.source)}${o.services_warn.length ? " · warn: " + escHtml(o.services_warn.join(", ")) : ""}${o.hermes.length ? " · hermes: " + escHtml(o.hermes.join(", ")) : ""}</div>
+      <div class="wide">${escHtml(o.source)}${o.services_warn.length ? " · warn: " + noteList(o.services_warn) : ""}${o.hermes.length ? " · hermes: " + escHtml(o.hermes.join(", ")) : ""}</div>
+      ${(o.skipped && o.skipped.length) ? `<div class="wide">${tr("resSkippedL")}: ${noteList(o.skipped)}</div>` : ""}
       ${o.partial ? `<div class="wide warnline">${tr("resPartial")} ${escHtml((o.remaining || []).join(", "))}</div>` : ""}`;
   }
 }
@@ -1197,8 +1362,8 @@ async function boot() {
   $("tabLore").addEventListener("click", () => setView("lore"));
   $("tabHelp").addEventListener("click", () => setView("help"));
   $("btnOnboard").addEventListener("click", () => showOnboard());
-  $("btnGaming").addEventListener("click", () => doRun("gaming"));
-  $("btnBench").addEventListener("click", () => doRun("bench"));
+  $("btnGaming").addEventListener("click", () => openPreview("gaming"));
+  $("btnBench").addEventListener("click", () => openPreview("bench"));
   $("btnRestore").addEventListener("click", () => doRestore());
   $("btnRefresh").addEventListener("click", refreshRows);
   $("search").addEventListener("input", renderRows);
@@ -1241,6 +1406,8 @@ async function boot() {
   });
 
   $("tbody").addEventListener("click", async (e) => {
+    const w = e.target.closest("button[data-why]");
+    if (w) { openWhy(w.dataset.why); return; }
     const b = e.target.closest("button[data-act]");
     if (!b) return;
     const name = b.dataset.name, act = b.dataset.act;
@@ -1258,6 +1425,41 @@ async function boot() {
 
   $("elevBtn").addEventListener("click", async () => {
     try { await window.__TAURI__.core.invoke("relaunch_admin"); } catch (e) {}
+  });
+
+  $("prevRun").addEventListener("click", async () => {
+    if (!prevState || busy) return;
+    const mode = prevState.mode;
+    const excl = [];
+    document.querySelectorAll("#prevBody input[data-excl]").forEach(cb => { if (!cb.checked) excl.push(cb.dataset.excl.toLowerCase()); });
+    const st = prevState;
+    prevState = null;
+    closeModal($("prevModal"));
+    if (st) await doRun(mode, excl);
+  });
+  $("prevCancel").addEventListener("click", () => { prevState = null; closeModal($("prevModal")); });
+  $("prevModal").addEventListener("click", (e) => { if (e.target === $("prevModal")) { prevState = null; closeModal($("prevModal")); } });
+  $("whyClose").addEventListener("click", () => closeModal($("whyModal")));
+  $("whyModal").addEventListener("click", (e) => { if (e.target === $("whyModal")) closeModal($("whyModal")); });
+  $("result").addEventListener("click", (e) => {
+    if (e.target.closest("#resRetry")) doRun(lastRunMode, []);
+  });
+  document.addEventListener("keydown", (e) => {
+    if (e.key !== "Escape") return;
+    const ids = ["prevModal", "whyModal", "updModal", "onboard"];
+    for (const id of ids) {
+      const el = $(id);
+      if (!el || el.classList.contains("hidden")) continue;
+      // l'onboarding al primo avvio non si chiude con Esc: e' obbligatorio
+      if (id === "onboard" && !(cfg && cfg.onboarded)) continue;
+      if (id === "prevModal") prevState = null;
+      closeModal(el);
+      break;
+    }
+  });
+  ["onboard", "updModal", "prevModal", "whyModal"].forEach(id => {
+    const el = $(id);
+    if (el) { el.setAttribute("role", "dialog"); el.setAttribute("aria-modal", "true"); }
   });
 
   $("verBtn").addEventListener("click", openUpdateModal);
@@ -1289,7 +1491,11 @@ async function boot() {
   checkUpdate(false);
   refreshRows();
 
-  setInterval(refreshStats, 5000);
+  // statistiche aggiornate solo quando la finestra e' visibile
+  setInterval(() => { if (document.visibilityState === "visible" && !busy) refreshStats(); }, 5000);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshStats();
+  });
 
   if (cfg && !cfg.onboarded) showOnboard();
 }

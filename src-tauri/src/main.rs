@@ -7,7 +7,7 @@ mod rules;
 mod sys;
 mod update;
 
-use engine::{ClassRow, Config, Ev, Flags, Mode, RestoreOutcome, State, Summary};
+use engine::{ClassRow, Config, Ev, Flags, Mode, Preview, RestoreOutcome, State, Summary};
 use serde::Serialize;
 use std::fs;
 use tauri::Emitter;
@@ -23,6 +23,10 @@ struct SysState {
     version: String,
     state_active: bool,
     state_since: String,
+    /// true se lo stato attivo e' un ripristino parziale da completare
+    state_partial: bool,
+    /// true se l'ultima sessione attiva era Bench
+    state_bench: bool,
     flags_present: Vec<String>,
 }
 
@@ -40,6 +44,8 @@ fn current_state() -> SysState {
         version: env!("CARGO_PKG_VERSION").to_string(),
         state_active: saved.active,
         state_since: saved.since,
+        state_partial: saved.active && saved.partial,
+        state_bench: saved.bench,
         flags_present: engine::flag_presence(),
     }
 }
@@ -56,6 +62,8 @@ async fn system_state() -> SysState {
         version: env!("CARGO_PKG_VERSION").to_string(),
         state_active: false,
         state_since: String::new(),
+        state_partial: false,
+        state_bench: false,
         flags_present: Vec::new(),
     })
 }
@@ -88,18 +96,29 @@ async fn classify() -> Vec<ClassRow> {
 // finestra continua a ridisegnarsi mentre il motore lavora (altrimenti WebView2
 // va in finestra bianca fino a fine esecuzione).
 #[tauri::command]
-async fn run_mode(app: tauri::AppHandle, mode: String, dry_run: bool) -> Result<Summary, String> {
+async fn run_mode(app: tauri::AppHandle, mode: String, dry_run: bool, exclude: Option<Vec<String>>) -> Result<Summary, String> {
     let cfg = engine::try_load_config()?;
     let m = if mode == "bench" { Mode::Bench } else { Mode::Gaming };
+    let excl = exclude.unwrap_or_default();
     tauri::async_runtime::spawn_blocking(move || {
         let a = app.clone();
         let cb = move |ev: Ev| {
             let _ = a.emit("progress", ev);
         };
-        engine::run(m, &cfg.flags, &cfg, dry_run, &cb)
+        engine::run(m, &cfg.flags, &cfg, dry_run, &excl, &cb)
     })
     .await
     .map_err(|e| format!("thread: {}", e))?
+}
+
+/// Anteprima di cio' che verrebbe chiuso adesso (per la finestra di conferma).
+#[tauri::command]
+async fn plan_preview(mode: String) -> Result<Preview, String> {
+    let cfg = engine::try_load_config()?;
+    let m = if mode == "bench" { Mode::Bench } else { Mode::Gaming };
+    tauri::async_runtime::spawn_blocking(move || engine::preview(m, &cfg.flags, &cfg))
+        .await
+        .map_err(|e| format!("thread: {}", e))
 }
 
 #[tauri::command]
@@ -134,7 +153,7 @@ async fn service_table() -> Vec<engine::SvcRow> {
 async fn service_plan(bench: bool) -> Vec<String> {
     tauri::async_runtime::spawn_blocking(move || {
         let cfg = engine::load_config();
-        engine::service_plan(bench, &cfg.flags)
+        engine::service_plan(bench, &cfg.flags, &cfg)
     })
     .await
     .unwrap_or_default()
@@ -291,9 +310,32 @@ fn cli_flags(base: &Flags, args: &[String]) -> Flags {
 
 fn cli_run(mode: Mode, args: &[String]) -> i32 {
     // argomenti sconosciuti = errore, mai eseguire per un refuso (es. --dryrun)
-    if let Some(bad) = args.iter().skip(1).find(|a| !CLI_RUN_ARGS.contains(&a.as_str())) {
-        con_print(&format!("argomento sconosciuto: {} (usa --dry-run per simulare)\n", bad));
-        return 2;
+    let mut exclude: Vec<String> = Vec::new();
+    let mut i = 1;
+    while i < args.len() {
+        let a = args[i].as_str();
+        if a == "--exclude" {
+            let v = match args.get(i + 1) {
+                Some(v) => v,
+                None => {
+                    con_print("--exclude vuole un elenco di nomi separati da virgola\n");
+                    return 2;
+                }
+            };
+            for n in v.split(',') {
+                let n = n.trim().to_lowercase();
+                if !n.is_empty() {
+                    exclude.push(n);
+                }
+            }
+            i += 2;
+            continue;
+        }
+        if !CLI_RUN_ARGS.contains(&a) {
+            con_print(&format!("argomento sconosciuto: {} (usa --dry-run per simulare)\n", a));
+            return 2;
+        }
+        i += 1;
     }
     let dry = args.iter().any(|a| a == "--dry-run");
     let json = args.iter().any(|a| a == "--json");
@@ -309,7 +351,7 @@ fn cli_run(mode: Mode, args: &[String]) -> i32 {
             con_print(&format!("[{:>3}%] {} ({}) {}\n", ev.pct, ev.phase, ev.elapsed, ev.current));
         }
     };
-    let s = match engine::run(mode, &flags, &cfg, dry, &cb) {
+    let s = match engine::run(mode, &flags, &cfg, dry, &exclude, &cb) {
         Ok(s) => s,
         Err(e) => {
             con_print(&format!("errore: {}\n", e));
@@ -320,10 +362,11 @@ fn cli_run(mode: Mode, args: &[String]) -> i32 {
         con_print(&(serde_json::to_string_pretty(&s).unwrap_or_default() + "\n"));
     } else {
         con_print(&format!(
-            "\n== {} {} ==\nProcessi: {} -> {}\nRAM libera: {} -> {} MB\nChiusi: {} processi (~{} MB), servizi fermati: {}\nTempo: {}s\nLog: {}\n",
+            "\n== {} {} ==\nProcessi: {} -> {}\nRAM libera: {} -> {} MB\nChiusi: {} processi (~{} MB), servizi fermati: {} (falliti {})\nFalliti: {} · cambiati: {} · esclusi: {}\nTempo: {}s\nLog: {}\n",
             if dry { "DRY-RUN" } else { "ESEGUITO" },
             if mode == Mode::Bench { "bench" } else { "gaming" },
-            s.before_count, s.after_count, s.before_free_mb, s.after_free_mb, s.killed, s.freed_mb, s.services, s.elapsed_s, s.log_path
+            s.before_count, s.after_count, s.before_free_mb, s.after_free_mb, s.killed, s.freed_mb, s.services, s.svc_failed,
+            s.failed, s.changed, s.excluded, s.elapsed_s, s.log_path
         ));
     }
     0
@@ -355,9 +398,9 @@ fn cli_restore(args: &[String]) -> i32 {
             if dry { "DRY-RUN" } else if o.partial { "PARZIALE" } else { "fatto" },
             o.source,
             o.services_ok.len(),
-            o.services_warn.join(", "),
+            o.services_warn.iter().map(|n| format!("{} ({})", n.name, n.code)).collect::<Vec<_>>().join(", "),
             o.apps.join(", "),
-            o.skipped.join(", "),
+            o.skipped.iter().map(|n| format!("{} ({})", n.name, n.code)).collect::<Vec<_>>().join(", "),
             o.hermes.join(", "),
             o.docker,
             o.elapsed_s
@@ -442,11 +485,12 @@ const HELP: &str = "Einherjar — Gaming/Bench Mode
 Uso: einherjar.exe <comando> [opzioni]
 
 Comandi:
-  gaming  [--dry-run] [--json] [--keep-hermes] [--no-keep-overlay] [--keep-edge] [--kill-steam]
-          [--keep-streaming] [--keep-docker|--kill-docker] [--keep-wsl|--kill-wsl]
+  gaming  [--dry-run] [--json] [--exclude nome,nome] [--keep-hermes] [--no-keep-overlay] [--keep-edge]
+          [--kill-steam] [--keep-streaming] [--keep-docker|--kill-docker] [--keep-wsl|--kill-wsl]
   bench   [stesse opzioni di gaming]
   restore [--dry-run] [--json]
   audit | classify [--json]
+  plan [gaming|bench]            anteprima JSON di cosa verrebbe chiuso
   status
   svc table | svc <nome> [state|start|stop]
   ps [--json] [--session N] [--name PAT] [--sort name|pid|mem|session]
@@ -623,6 +667,14 @@ fn main() {
         "verify" => {
             std::process::exit(cli_verify(&args));
         }
+        "plan" => {
+            // einherjar.exe plan [gaming|bench] [--json] — anteprima senza eseguire nulla
+            let cfg = engine::load_config();
+            let mode = if args.get(1).map(|x| x.as_str()) == Some("bench") { Mode::Bench } else { Mode::Gaming };
+            let p = engine::preview(mode, &cfg.flags, &cfg);
+            con_print(&(serde_json::to_string_pretty(&p).unwrap_or_default() + "\n"));
+            std::process::exit(0);
+        }
         "check-update" => {
             let info = update::check();
             con_print(&(serde_json::to_string_pretty(&info).unwrap_or_default() + "\n"));
@@ -657,6 +709,7 @@ fn main() {
             set_config,
             classify,
             run_mode,
+            plan_preview,
             restore_now,
             relaunch_admin,
             service_plan,

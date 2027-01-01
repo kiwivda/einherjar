@@ -2,6 +2,27 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.13.0] — 2027-01-01
+
+UX: anteprima/conferma con esclusioni per corsa, stato sessione, «Perché questa voce?», riepilogo con contatori e
+Riprova, codici motore tradotti, accessibilità.
+- **Anteprima e conferma** (`plan_preview` → `engine::preview`): prima di eseguire, elenco di programmi, servizi e azioni
+  (Docker/WSL/Hermes) con caselle; togliere la spunta esclude la voce **solo per quella corsa** (`exclude` in `run()` e
+  CLI `--exclude a,b`); log `skip-excluded`/`svc-excluded`, contatore `Summary.excluded`. Con Dry run si parte subito.
+- **Stato sessione** in alto: Pronto / Gaming attivo / Bench attivo / Ripristino parziale (`State.partial`).
+- **«Perché questa voce?»**: `classify_one()` restituisce anche il motivo (`ClassRow.reason`: bench-user, bench-list,
+  keep-user, kill-user, deny-list, kill-list, cond-flag, no-restart, known, new); il pulsante `?` in Advanced apre un
+  pannello con classe, motivo e decisione immediata (condizionali compresi).
+- **Riepilogo**: `Summary.changed/failed/excluded/svc_failed`, riga contatori e pulsante **Riprova**; il ripristino
+  parziale mostra «PARZIALE» e note strutturate (`RestoreOutcome.services_warn/skipped: Vec<NoteItem>{name, code}`)
+  tradotte in UI e stampate come `nome (codice)` in CLI.
+- **Accessibilità**: font minimo 12 px in tutta la UI, `Esc` chiude le modali (l'onboarding al primo avvio no),
+  focus gestito su apertura/chiusura, `role="dialog"`/`aria-modal`, `aria-live` su progresso e stato, `scope="col"`
+  sulle intestazioni, outline da tastiera, statistiche aggiornate solo con finestra visibile.
+- **Screenshot README** rifatti a 1250×937 (easy, advanced, services) + nuovi `preview.webp` e `why.webp`.
+- Test: 21 unitari (invariati) + verifica harness: anteprima 37 voci, esclusione di 3 voci inviata come `exclude`,
+  riepilogo con falliti 2 / esclusi 3, Riprova, why-modale, Esc, toggle EN.
+
 ## [0.12.0] — 2027-01-01
 
 Identita' del processo, stop servizi verificato, CLI completa, log puliti.

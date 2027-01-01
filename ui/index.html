@@ -17,6 +17,7 @@
       </div>
     </div>
     <div class="top-right">
+      <span id="sessBadge" class="badge" role="status" aria-live="polite">…</span>
       <span id="adminBadge" class="badge">…</span>
       <button id="elevBtn" class="btn small hidden" data-i18n="elevate" data-i18n-title="tipElevate">Riavvia come amministratore</button>
       <div class="tabs">
@@ -62,11 +63,11 @@
       <span id="flagChips" class="chips"></span>
     </div>
 
-    <div id="progress" class="progress hidden">
+    <div id="progress" class="progress hidden" role="status" aria-live="polite">
       <div class="p-head"><span id="pPhase">–</span><span id="pPct">0%</span><span id="pTime" class="muted">0s</span></div>
       <div class="p-bar"><div id="pFill"></div></div>
       <div id="pCur" class="p-cur">–</div>
-      <pre id="pLog" class="p-log"></pre>
+      <pre id="pLog" class="p-log" aria-live="polite"></pre>
     </div>
 
     <div id="result" class="result hidden"></div>
@@ -115,12 +116,12 @@
         <table id="progTable" class="tbl">
           <thead>
             <tr>
-              <th class="sortable" data-sort="name" data-i18n="colName" data-i18n-title="tipSortName">Nome</th>
-              <th class="sortable" data-sort="class" data-i18n="colClass" data-i18n-title="tipSortClass">Classe</th>
-              <th class="num sortable" data-sort="count" data-i18n="colProc" data-i18n-title="tipSortCount">Proc</th>
-              <th class="num sortable" data-sort="mb" data-i18n="colMb" data-i18n-title="tipColMb">RAM (MB)</th>
-              <th class="sortable" data-sort="path" data-i18n="colPath" data-i18n-title="tipSortPath">Percorso</th>
-              <th data-i18n="colAction">Regola</th>
+              <th scope="col" class="sortable" data-sort="name" data-i18n="colName" data-i18n-title="tipSortName">Nome</th>
+              <th scope="col" class="sortable" data-sort="class" data-i18n="colClass" data-i18n-title="tipSortClass">Classe</th>
+              <th scope="col" class="num sortable" data-sort="count" data-i18n="colProc" data-i18n-title="tipSortCount">Proc</th>
+              <th scope="col" class="num sortable" data-sort="mb" data-i18n="colMb" data-i18n-title="tipColMb">RAM (MB)</th>
+              <th scope="col" class="sortable" data-sort="path" data-i18n="colPath" data-i18n-title="tipSortPath">Percorso</th>
+              <th scope="col" data-i18n="colAction">Regola</th>
             </tr>
           </thead>
           <tbody id="tbody"></tbody>
@@ -146,12 +147,12 @@
         <table id="svcTable" class="tbl">
           <thead>
             <tr>
-              <th class="sortable" data-sort="name" data-i18n="colSvcName" data-i18n-title="tipSortName">Servizio</th>
-              <th class="sortable" data-sort="running" data-i18n="colSvcState" data-i18n-title="tipSortState">Stato</th>
-              <th class="num sortable" data-sort="pid" data-i18n="colSvcPid" data-i18n-title="tipColSvcPid">PID</th>
-              <th class="num sortable" data-sort="mb" data-i18n="colMb" data-i18n-title="tipColMbSvc">RAM (MB)</th>
-              <th class="sortable" data-sort="display" data-i18n="colSvcDisplay" data-i18n-title="tipSortDisplay">Descrizione</th>
-              <th class="sortable" data-sort="kept" data-i18n="colAction" data-i18n-title="tipSortRule">Regola</th>
+              <th scope="col" class="sortable" data-sort="name" data-i18n="colSvcName" data-i18n-title="tipSortName">Servizio</th>
+              <th scope="col" class="sortable" data-sort="running" data-i18n="colSvcState" data-i18n-title="tipSortState">Stato</th>
+              <th scope="col" class="num sortable" data-sort="pid" data-i18n="colSvcPid" data-i18n-title="tipColSvcPid">PID</th>
+              <th scope="col" class="num sortable" data-sort="mb" data-i18n="colMb" data-i18n-title="tipColMbSvc">RAM (MB)</th>
+              <th scope="col" class="sortable" data-sort="display" data-i18n="colSvcDisplay" data-i18n-title="tipSortDisplay">Descrizione</th>
+              <th scope="col" class="sortable" data-sort="kept" data-i18n="colAction" data-i18n-title="tipSortRule">Regola</th>
             </tr>
           </thead>
           <tbody id="svcTbody"></tbody>
@@ -172,7 +173,7 @@
 
   <footer class="bottom">
     <span id="paths" class="paths"></span>
-    <span id="statusMsg" class="muted"></span>
+    <span id="statusMsg" class="muted" role="status" aria-live="polite"></span>
     <button id="verBtn" class="verfoot" type="button"><span id="footVer"></span><span id="verDot" class="vdot hidden"></span></button>
   </footer>
 
@@ -189,6 +190,28 @@
         <button id="updRecheck" class="btn small" data-i18n="updCheck" data-i18n-title="tipUpdCheck">Controlla aggiornamenti</button>
         <button id="updOpen" class="btn small" data-i18n="updOpen" data-i18n-title="tipUpdOpen">Apri su GitHub</button>
         <button id="updClose" class="btn small" data-i18n="updClose" data-i18n-title="tipUpdClose">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="prevModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="prevTitle">
+    <div class="modal-box prev-box">
+      <h2 id="prevTitle" class="upd-title" data-i18n="prevTitle">Anteprima</h2>
+      <div id="prevBody" class="prev-body"></div>
+      <div id="prevSum" class="prev-none"></div>
+      <div class="upd-actions">
+        <button id="prevRun" class="btn primary" data-i18n="prevRun" data-i18n-title="tipPrevRun">Esegui</button>
+        <button id="prevCancel" class="btn small" data-i18n="updClose" data-i18n-title="tipUpdClose">Annulla</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="whyModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="whyTitle">
+    <div class="modal-box why-box">
+      <h2 id="whyTitle" class="upd-title">?</h2>
+      <div id="whyBody" class="upd-body"></div>
+      <div class="upd-actions">
+        <button id="whyClose" class="btn small" data-i18n="updClose">Chiudi</button>
       </div>
     </div>
   </div>

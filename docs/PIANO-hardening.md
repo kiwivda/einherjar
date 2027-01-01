@@ -65,7 +65,7 @@ Fonti: `G:\Downloads\Einherjar_Analisi_e_Proposte_v0.10.0.md` (A), `Einherjar-V0
    `--session`, `--name`, `--sort`; `--help`.
 4. Log: redazione argomenti sensibili, niente `cmd` di default, rotazione 30 giorni/limite dimensione.
 
-### v0.13.0 — UX
+### v0.13.0 — UX — **FATTO** (anteprima con esclusioni per corsa, stato sessione, perché questa voce, riepilogo contatori + Riprova, codici motore i18n, accessibilità, polling su visibilità, screenshot)
 Anteprima/conferma (elenco escludibile per la singola corsa), stato sessione persistente (Pronto / Gaming / Bench /
 Ripristino parziale), «Perché questa voce?», riepilogo con successi/saltati/falliti + retry, codici motore → i18n,
 accessibilità (≥12 px, Esc, focus, ARIA), polling solo a finestra visibile, screenshot README.

@@ -22,6 +22,14 @@ fra un *Kill 'em All* e un *Ripristino*.
 |---|---|
 | ![Storia](docs/screenshots/lore.webp) | ![Manuale](docs/screenshots/help.webp) |
 
+| Anteprima e conferma (escludibile per la singola corsa) | «Perché questa voce?» |
+|---|---|
+| ![Anteprima](docs/screenshots/preview.webp) | ![Perché](docs/screenshots/why.webp) |
+
+Prima di ogni Kill/Bench l'app mostra cosa chiuderà: puoi togliere la spunta alle voci da lasciare
+attive solo per quella volta (servizi compresi) e confermare. Nella tabella Advanced il pulsante `?`
+spiega in una riga perché una voce è in quella classe e cosa succederebbe adesso.
+
 Linguetta **Servizi** di Advanced (tabella dei servizi di Windows):
 
 ![Advanced Servizi](docs/screenshots/advanced_services.webp)
@@ -53,6 +61,10 @@ Le tre tavole:
 
 - **Kill 'em All** — chiude app, servizi e strumenti di telemetria che non servono mentre giochi;
   Docker Desktop e WSL compresi (con attesa dello spegnimento e dei vmmem).
+- **Anteprima** — prima di eseguire vedi l'elenco di ciò che verrebbe chiuso e puoi escludere singole
+  voci per quella corsa soltanto; a fine corsa il riepilogo distingue riusciti, falliti, PID cambiati
+  ed esclusi, con **Riprova**. Lo stato della sessione (Pronto / Gaming attivo / Bench attivo /
+  Ripristino parziale) è sempre visibile in alto.
 - **Bench 'em All** — come sopra, più i programmi marcati **Bench**: strumenti di misura integrati
   (Aquasuite, HWiNFO64, Afterburner/RTSS, PresentMon, GameInput) e quelli marcati da te in Advanced
   (il pulsante `Bench` nella colonna Regola).

@@ -185,6 +185,8 @@ pub struct State {
     pub wsl: bool,
     pub hermes: HermesState,
     pub bench: bool,
+    /// true se l'ultimo ripristino e' rimasto incompleto (voci in remaining)
+    pub partial: bool,
 }
 
 pub fn try_load_state() -> Result<State, String> {
@@ -555,28 +557,33 @@ fn restart_ok(name: &str, exe: &str) -> bool {
     true
 }
 
-pub fn class_of(name: &str, flags: &Flags, cfg: &Config) -> String {
-    let _ = flags;
-    if is_bench_name(name, cfg) {
-        return "bench".into();
+/// Classifica un nome e restituisce anche il motivo (codice i18n) della decisione.
+/// Motivi: bench-user, bench-list, keep-user, kill-user, deny-list, kill-list, cond-flag,
+/// no-restart, known, new.
+pub fn classify_one(name: &str, flags: &Flags, cfg: &Config) -> (String, &'static str) {
+    if cfg.extra_bench.iter().any(|x| x == name) {
+        return ("bench".into(), "bench-user");
+    }
+    if rules::BENCH_TARGETS.contains(&name) {
+        return ("bench".into(), "bench-list");
     }
     if cfg.extra_keep.iter().any(|x| x == name) {
-        return "keep".into();
+        return ("keep".into(), "keep-user");
     }
     if cfg.extra_kill.iter().any(|x| x == name) {
-        return "kill".into();
+        return ("kill".into(), "kill-user");
     }
-    if rules::DENY_NAMES.contains(&name) {
-        return "keep".into();
+    if rules::DENY_NAMES.contains(&name) || crate::preset::NEVER_KILL.contains(&name) || crate::preset::HARD_DENY.contains(&name) {
+        return ("keep".into(), "deny-list");
     }
     if kill_list_has(name) {
-        return "kill".into();
+        return ("kill".into(), "kill-list");
     }
     if app_conditional(name) {
-        return "cond".into();
+        return ("cond".into(), "cond-flag");
     }
     if rules::NO_RESTART.contains(&name) {
-        return "managed".into();
+        return ("managed".into(), "no-restart");
     }
     const KNOWN: &[&str] = &[
         "hermes", "runtimebroker", "taskmgr", "svchost", "powershell", "cmd", "conhost", "explorer", "dwm",
@@ -584,18 +591,104 @@ pub fn class_of(name: &str, flags: &Flags, cfg: &Config) -> String {
         "msedgewebview2",
     ];
     if KNOWN.contains(&name) {
-        return "keep".into();
+        return ("keep".into(), "known");
     }
-    "new".into()
+    ("new".into(), "new")
+}
+
+pub fn class_of(name: &str, flags: &Flags, cfg: &Config) -> String {
+    classify_one(name, flags, cfg).0
 }
 
 #[derive(Clone, Serialize)]
 pub struct ClassRow {
     pub name: String,
     pub class: String,
+    /// codice del motivo: bench-user, bench-list, keep-user, kill-user, deny-list, kill-list, cond-flag,
+    /// no-restart, known, new
+    pub reason: String,
     pub count: u32,
     pub mb: u64,
     pub path: String,
+}
+
+// ---------------------------------------------------------------------------
+// Anteprima: cosa verrebbe chiuso adesso con queste regole (per la conferma in UI)
+// ---------------------------------------------------------------------------
+#[derive(Clone, Serialize)]
+pub struct PlanItem {
+    pub kind: String,
+    pub name: String,
+    pub count: u32,
+    pub mb: u64,
+    pub reason: String,
+}
+
+#[derive(Clone, Serialize)]
+pub struct Preview {
+    pub mode: String,
+    /// motivi/azioni per la UI
+    pub apps: Vec<PlanItem>,
+    pub services: Vec<PlanItem>,
+    pub docker: bool,
+    pub wsl: bool,
+    pub hermes: bool,
+    pub total_mb: u64,
+    pub total_count: u32,
+}
+
+/// Un processo verrebbe chiuso in questa modalita'? (stessa logica di kill()/phase_bench)
+pub fn would_kill(name: &str, flags: &Flags, cfg: &Config, bench: bool) -> bool {
+    if is_denied(name, cfg, bench) {
+        return false;
+    }
+    // i marcati Bench (utente o lista) in Gaming vengono saltati
+    if !bench && is_bench_name(name, cfg) && !app_target(name, flags, cfg) {
+        return false;
+    }
+    if app_target(name, flags, cfg) {
+        return true;
+    }
+    if bench && is_bench_name(name, cfg) {
+        return true;
+    }
+    false
+}
+
+pub fn preview(mode: Mode, flags: &Flags, cfg: &Config) -> Preview {
+    let bench = matches!(mode, Mode::Bench);
+    let snap = snapshot();
+    let rows = group_rows(&snap, sys::current_session(), flags, cfg);
+    let mut apps: Vec<PlanItem> = Vec::new();
+    let mut total_mb = 0u64;
+    let mut total_count = 0u32;
+    for r in rows.iter() {
+        if would_kill(&r.name, flags, cfg, bench) {
+            let (_, reason) = classify_one(&r.name, flags, cfg);
+            total_mb += r.mb;
+            total_count += r.count;
+            apps.push(PlanItem { kind: "app".into(), name: r.name.clone(), count: r.count, mb: r.mb, reason: reason.to_string() });
+        } else if r.name == "javaw" {
+            // javaw: solo quello di MonitorSoftware viene chiuso (come in phase_apps)
+            let j: Vec<&ProcInfo> = snap.iter().filter(|p| p.name == "javaw" && p.cmd.to_lowercase().contains("monitorsoftware")).collect();
+            if !j.is_empty() && !is_denied("javaw", cfg, bench) {
+                let mb: f64 = j.iter().map(|p| p.mem_mb).sum();
+                total_mb += mb.round() as u64;
+                total_count += j.len() as u32;
+                apps.push(PlanItem { kind: "app".into(), name: "javaw".into(), count: j.len() as u32, mb: mb.round() as u64, reason: "kill-list".into() });
+            }
+        }
+    }
+    apps.sort_by(|a, b| b.mb.cmp(&a.mb));
+    let services: Vec<PlanItem> = service_plan(bench, flags, cfg)
+        .into_iter()
+        .map(|n| PlanItem { kind: "service".into(), name: n, count: 1, mb: 0, reason: "service-plan".into() })
+        .collect();
+    let docker = flags.kill_docker && snap.iter().any(|p| p.name == "docker desktop" || p.name == "com.docker.backend");
+    let wsl = flags.kill_wsl && snap.iter().any(|p| matches!(p.name.as_str(), "vmmemwsl" | "wslhost" | "wslrelay" | "msrdc" | "wsl"));
+    let hermes = !flags.keep_hermes
+        && snap.iter().any(|p| p.name == "hermes" || p.cmd.contains("hermes_cli.main gateway"));
+    Preview { mode: if bench { "bench".into() } else { "gaming".into() }, apps, services, docker, wsl, hermes, total_mb, total_count }
 }
 
 pub fn classify(flags: &Flags, cfg: &Config) -> Vec<ClassRow> {
@@ -615,12 +708,9 @@ fn group_rows(snap: &[ProcInfo], session: u32, flags: &Flags, cfg: &Config) -> V
     }
     let mut rows: Vec<ClassRow> = map
         .into_iter()
-        .map(|(name, (count, mb, path))| ClassRow {
-            class: class_of(&name, flags, cfg),
-            name,
-            count,
-            mb: mb.round() as u64,
-            path,
+        .map(|(name, (count, mb, path))| {
+            let (class, reason) = classify_one(&name, flags, cfg);
+            ClassRow { name, class, reason: reason.to_string(), count, mb: mb.round() as u64, path }
         })
         .collect();
     rows.sort_by(|a, b| b.mb.cmp(&a.mb));
@@ -629,7 +719,7 @@ fn group_rows(snap: &[ProcInfo], session: u32, flags: &Flags, cfg: &Config) -> V
 
 
 /// Nomi dei servizi che verrebbero fermati (per la UI / anteprima).
-pub fn service_plan(bench: bool, flags: &Flags) -> Vec<String> {
+pub fn service_plan(bench: bool, flags: &Flags, cfg: &Config) -> Vec<String> {
     let svcs = sys::enum_services();
     let mut patterns: Vec<&str> = stop_service_patterns();
     if bench {
@@ -643,6 +733,9 @@ pub fn service_plan(bench: bool, flags: &Flags) -> Vec<String> {
             continue;
         }
         if is_stream_service(&s.name) && flags.keep_streaming {
+            continue;
+        }
+        if cfg.extra_keep_svc.iter().any(|x| x.eq_ignore_ascii_case(&s.name)) {
             continue;
         }
         let bench_svc = bench && rules::BENCH_SERVICES.contains(&s.name.as_str());
@@ -878,6 +971,12 @@ pub struct Runner<'a> {
     pub chain: HashSet<u32>,
     pub dead: HashSet<u32>,
     pub save_err: bool,
+    /// nomi (lowercase) esclusi per questa singola corsa dalla conferma in UI
+    pub exclude: HashSet<String>,
+    pub changed: u32,
+    pub failed: u32,
+    pub excluded: u32,
+    pub svc_failed: u32,
 }
 
 impl<'a> Runner<'a> {
@@ -981,6 +1080,11 @@ impl<'a> Runner<'a> {
         if self.dead.contains(&p.pid) {
             return false;
         }
+        if self.exclude.contains(&p.name) {
+            self.log.push(serde_json::json!({"t":"skip-excluded","name":p.name,"pid":p.pid}));
+            self.excluded += 1;
+            return false;
+        }
         if is_denied(&p.name, &self.cfg, self.bench()) {
             self.log.push(serde_json::json!({"t":"skip-deny","name":p.name,"pid":p.pid}));
             return false;
@@ -1029,6 +1133,7 @@ impl<'a> Runner<'a> {
                 sys::KillOutcome::Killed => ok = true,
                 sys::KillOutcome::TargetChanged => changed = true,
                 other => {
+                    self.failed += 1;
                     self.log.push(serde_json::json!({
                         "t":"kill-fail","name":p.name,"pid":p.pid,"mode":mode,"reason":other.code()
                     }));
@@ -1036,6 +1141,7 @@ impl<'a> Runner<'a> {
             }
         }
         if changed {
+            self.changed += 1;
             // il PID ora e' di un altro processo: non e' un errore di chiusura, si registra a parte
             self.log.push(serde_json::json!({
                 "t":"target-changed","name":p.name,"pid":p.pid,"expectedCreated":p.created,"expectedExe":p.exe,"mode":mode
@@ -1086,6 +1192,10 @@ impl<'a> Runner<'a> {
     fn phase_docker(&mut self) {
         if !self.flags.kill_docker {
             self.log.push(serde_json::json!({"t":"docker","skip":"flag"}));
+            return;
+        }
+        if self.exclude.contains("docker") {
+            self.log.push(serde_json::json!({"t":"docker","skip":"excluded"}));
             return;
         }
         let snap = snapshot();
@@ -1140,6 +1250,10 @@ impl<'a> Runner<'a> {
             self.log.push(serde_json::json!({"t":"wsl","skip":"flag"}));
             return;
         }
+        if self.exclude.contains("wsl") {
+            self.log.push(serde_json::json!({"t":"wsl","skip":"excluded"}));
+            return;
+        }
         let snap = snapshot();
         let any = snap.iter().any(|p| matches!(p.name.as_str(), "vmmemwsl" | "wslhost" | "wslrelay" | "msrdc" | "wsl"));
         self.log.push(serde_json::json!({"t":"wsl","was":any}));
@@ -1172,6 +1286,10 @@ impl<'a> Runner<'a> {
     fn phase_hermes(&mut self) {
         if self.flags.keep_hermes {
             self.log.push(serde_json::json!({"t":"hermes","killed":false,"reason":"flag"}));
+            return;
+        }
+        if self.exclude.contains("hermes") {
+            self.log.push(serde_json::json!({"t":"hermes","killed":false,"reason":"excluded"}));
             return;
         }
         let snap = snapshot();
@@ -1286,6 +1404,11 @@ impl<'a> Runner<'a> {
                 self.log.push(serde_json::json!({"t":"svc-keep","name":s.name}));
                 continue;
             }
+            if self.exclude.contains(&s.name.to_lowercase()) {
+                self.log.push(serde_json::json!({"t":"svc-excluded","name":s.name}));
+                self.excluded += 1;
+                continue;
+            }
             if is_stream_service(&s.name) && self.flags.keep_streaming {
                 continue;
             }
@@ -1309,6 +1432,7 @@ impl<'a> Runner<'a> {
                 stopped.push(s.name.clone());
                 self.stopped_svcs += 1;
             } else {
+                self.svc_failed += 1;
                 self.log.push(serde_json::json!({"t":"svc-fail","name":s.name,"reason":outcome.code()}));
             }
         }
@@ -1377,9 +1501,17 @@ pub struct Summary {
     pub log_path: String,
     pub survivors: Vec<ClassRow>,
     pub admin: bool,
+    /// processi il cui PID era gia' di un altro processo (nessun kill)
+    pub changed: u32,
+    /// chiusure fallite davvero (access denied, errori)
+    pub failed: u32,
+    /// voci escluse per questa corsa (dalla conferma)
+    pub excluded: u32,
+    /// servizi che non si sono fermati
+    pub svc_failed: u32,
 }
 
-pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(Ev)) -> Result<Summary, String> {
+pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, exclude: &[String], cb: &dyn Fn(Ev)) -> Result<Summary, String> {
     // un solo run/ripristino alla volta, anche fra GUI e CLI
     let _lock = if dry_run { None } else { Some(crate::lock::Lock::acquire()?) };
     let t0 = Instant::now();
@@ -1393,6 +1525,7 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(E
         prev = State::default();
         prev.since = now_iso();
     }
+    prev.partial = false;
     let log_path = log.path.to_string_lossy().to_string();
     let mut r = Runner {
         mode,
@@ -1409,6 +1542,11 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(E
         chain: Runner::self_chain(&snap0),
         dead: HashSet::new(),
         save_err: false,
+        exclude: exclude.iter().map(|x| x.trim().to_lowercase()).filter(|x| !x.is_empty()).collect(),
+        changed: 0,
+        failed: 0,
+        excluded: 0,
+        svc_failed: 0,
     };
     let is_admin = sys::is_admin();
     r.log.push(serde_json::json!({"t":"admin","admin":is_admin}));
@@ -1460,6 +1598,10 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(E
         log_path,
         survivors,
         admin: is_admin,
+        changed: r.changed,
+        failed: r.failed,
+        excluded: r.excluded,
+        svc_failed: r.svc_failed,
     })
 }
 
@@ -1467,13 +1609,21 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(E
 // RESTORE
 // ---------------------------------------------------------------------------
 #[derive(Clone, Serialize, Default)]
+pub struct NoteItem {
+    pub name: String,
+    /// codice i18n del motivo: not-in-lists, request-start, still-stopped, already-running, docker-missing,
+    /// empty, too-long, not-absolute, not-exe, temp-dir, system-dir, hermes, no-restart, missing
+    pub code: String,
+}
+
+#[derive(Clone, Serialize, Default)]
 pub struct RestoreOutcome {
     pub dry_run: bool,
     pub source: String,
     pub services_ok: Vec<String>,
-    pub services_warn: Vec<String>,
+    pub services_warn: Vec<NoteItem>,
     pub apps: Vec<String>,
-    pub skipped: Vec<String>,
+    pub skipped: Vec<NoteItem>,
     pub hermes: Vec<String>,
     pub docker: bool,
     pub elapsed_s: u64,
@@ -1508,33 +1658,33 @@ fn strip_args(cmd: &str, path: &str) -> String {
 fn app_entry_check(a: &AppEntry) -> Result<(), &'static str> {
     let p = a.path.trim();
     if p.is_empty() {
-        return Err("percorso vuoto");
+        return Err("empty");
     }
     if p.len() > 260 {
-        return Err("percorso troppo lungo");
+        return Err("too-long");
     }
     let path = Path::new(p);
     if !path.is_absolute() {
-        return Err("percorso non assoluto");
+        return Err("not-absolute");
     }
     let low = p.to_lowercase();
     if !low.ends_with(".exe") {
-        return Err("non e' un eseguibile");
+        return Err("not-exe");
     }
     if low.contains("\\temp\\") || low.contains("\\tmp\\") {
-        return Err("cartella temporanea");
+        return Err("temp-dir");
     }
     if low.starts_with("c:\\windows\\") {
-        return Err("cartella di sistema");
+        return Err("system-dir");
     }
     if low.contains("\\appdata\\local\\hermes\\") {
-        return Err("Hermes (gestito a parte)");
+        return Err("hermes");
     }
     if rules::NO_RESTART.contains(&a.name.as_str()) {
-        return Err("escluso dal ripristino");
+        return Err("no-restart");
     }
     if !path.exists() {
-        return Err("file non trovato");
+        return Err("missing");
     }
     Ok(())
 }
@@ -1574,7 +1724,7 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> Result<RestoreOutcome, String>
         });
         if !is_known_service_name(name) {
             log.push(serde_json::json!({"t":"svc","name":name,"action":"start","ok":false,"reason":"not-in-lists"}));
-            out.services_warn.push(format!("{} (non previsto dalle liste)", name));
+            out.services_warn.push(NoteItem { name: name.clone(), code: "not-in-lists".into() });
             continue;
         }
         let state = sys::service_state(name);
@@ -1593,9 +1743,9 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> Result<RestoreOutcome, String>
             let stype = sys::service_start_type(name);
             if stype == 3 {
                 // avvio su richiesta: non deve restare acceso, e' normale
-                out.services_warn.push(format!("{} (parte su richiesta)", name));
+                out.services_warn.push(NoteItem { name: name.clone(), code: "request-start".into() });
             } else {
-                out.services_warn.push(format!("{} (ancora fermo)", name));
+                out.services_warn.push(NoteItem { name: name.clone(), code: "still-stopped".into() });
                 still_stopped.push(name.clone());
             }
         }
@@ -1609,9 +1759,9 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> Result<RestoreOutcome, String>
             continue;
         }
         seen.insert(low.clone());
-        if let Err(reason) = app_entry_check(a) {
-            log.push(serde_json::json!({"t":"app","name":a.name,"path":a.path,"skip":reason}));
-            out.skipped.push(format!("{} ({})", a.name, reason));
+        if let Err(code) = app_entry_check(a) {
+            log.push(serde_json::json!({"t":"app","name":a.name,"path":a.path,"skip":code}));
+            out.skipped.push(NoteItem { name: a.name.clone(), code: code.into() });
             continue;
         }
         let stem = norm(
@@ -1622,7 +1772,7 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> Result<RestoreOutcome, String>
                 .as_str(),
         );
         if names.contains(&stem) {
-            out.skipped.push(format!("{} (gia' in esecuzione)", a.name));
+            out.skipped.push(NoteItem { name: a.name.clone(), code: "already-running".into() });
             continue;
         }
         let args = strip_args(&clean_cmd(&a.name, &a.cmd), &a.path);
@@ -1648,7 +1798,7 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> Result<RestoreOutcome, String>
                 docker_failed = true;
             }
         } else {
-            out.skipped.push("Docker Desktop (non installato)".into());
+            out.skipped.push(NoteItem { name: "Docker Desktop".into(), code: "docker-missing".into() });
         }
     }
     // hermes
@@ -1710,7 +1860,9 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> Result<RestoreOutcome, String>
             done.docker = st.docker && docker_failed;
             done.wsl = false;
             done.active = true;
+            done.partial = true;
         } else {
+            done.partial = false;
             done.active = false;
             done.services.clear();
             done.apps.clear();
@@ -1945,5 +2097,35 @@ fn set_file_mtime(p: &Path) -> std::io::Result<()> {
     let f = fs::OpenOptions::new().write(true).open(p)?;
     f.set_modified(when)
 }
+
+
+    #[test]
+    fn motivi_e_anteprima() {
+        let f = Flags::default();
+        let mut c = Config::default();
+        c.extra_bench = vec!["hwinfo64".into()];
+        c.extra_keep = vec!["tailscale-ipn".into()];
+        c.extra_kill = vec!["obs64".into()];
+        assert_eq!(classify_one("hwinfo64", &f, &c), ("bench".to_string(), "bench-user"));
+        assert_eq!(classify_one("aquasuite", &f, &c), ("bench".to_string(), "bench-list"));
+        assert_eq!(classify_one("tailscale-ipn", &f, &c), ("keep".to_string(), "keep-user"));
+        assert_eq!(classify_one("obs64", &f, &c), ("kill".to_string(), "kill-user"));
+        assert_eq!(classify_one("explorer", &f, &c), ("keep".to_string(), "deny-list"));
+        assert_eq!(classify_one("msedge", &f, &c), ("cond".to_string(), "cond-flag"));
+        assert_eq!(classify_one("msedgewebview2", &f, &c), ("managed".to_string(), "no-restart"));
+        assert_eq!(classify_one("qwertyuiop123", &f, &c).1, "new");
+        // anteprima: cosa verrebbe chiuso
+        assert!(would_kill("obs64", &f, &c, false));
+        assert!(!would_kill("hwinfo64", &f, &c, false), "bench non si tocca in gaming");
+        assert!(would_kill("hwinfo64", &f, &c, true), "in bench si chiude");
+        let mut c2 = c.clone();
+        c2.extra_keep.push("hwinfo64".into());
+        assert!(!would_kill("hwinfo64", &f, &c2, true), "tieni aperto vince anche su bench");
+        assert!(!would_kill("explorer", &f, &c, true));
+        // preview reale non deve andare in panico e deve essere coerente
+        let p = preview(Mode::Gaming, &f, &c);
+        assert_eq!(p.mode, "gaming");
+        assert!(p.apps.iter().all(|a| a.kind == "app"));
+    }
 
 }
