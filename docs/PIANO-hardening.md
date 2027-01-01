@@ -56,7 +56,7 @@ Fonti: `G:\Downloads\Einherjar_Analisi_e_Proposte_v0.10.0.md` (A), `Einherjar-V0
    enum `Kill|Keep|Bench`, conflitti, rifiuto deny; config corrotta → `.bak` + errore visibile.
 5. `load_config`/`save_config`/`save_state` con errori restituiti (no `unwrap_or_default` nei comandi Tauri).
 
-### v0.12.0 — Identità, SCM, CLI, log
+### v0.12.0 — Identità, SCM, CLI, log — **FATTO** (identità processo + target-changed, StopOutcome SCM con timeout/dipendenti, ps completo + --help + exit code, log senza cmd di default + redazione + rotazione)
 1. Identità target: `OpenProcess` unico + `GetProcessTimes` (creation time) + `QueryFullProcessImageNameW`;
    log `target-changed` distinto da `kill-fail`.
 2. Servizi via SCM: verifica `ControlService`, `STOP_PENDING` con timeout, dipendenti, esiti

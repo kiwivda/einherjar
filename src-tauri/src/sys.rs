@@ -36,23 +36,171 @@ pub fn is_admin() -> bool {
     false
 }
 
-pub fn terminate(pid: u32) -> bool {
+/// Esito della chiusura di un processo: distingue il PID riusato da un errore reale.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum KillOutcome {
+    Killed,
+    /// Il PID ora appartiene a un altro processo (creation time o exe diversi): niente kill.
+    TargetChanged,
+    AccessDenied,
+    NotFound,
+    Failed,
+}
+
+impl KillOutcome {
+    pub fn code(&self) -> &'static str {
+        match self {
+            KillOutcome::Killed => "killed",
+            KillOutcome::TargetChanged => "target-changed",
+            KillOutcome::AccessDenied => "access-denied",
+            KillOutcome::NotFound => "not-found",
+            KillOutcome::Failed => "failed",
+        }
+    }
+}
+
+fn filetime_u64(ft: windows_sys::Win32::Foundation::FILETIME) -> u64 {
+    ((ft.dwHighDateTime as u64) << 32) | (ft.dwLowDateTime as u64)
+}
+
+fn create_time_of(h: windows_sys::Win32::Foundation::HANDLE) -> Option<u64> {
+    unsafe {
+        use windows_sys::Win32::System::Threading::GetProcessTimes;
+        let mut c = windows_sys::Win32::Foundation::FILETIME { dwLowDateTime: 0, dwHighDateTime: 0 };
+        let mut e = c;
+        let mut k = c;
+        let mut u = c;
+        if GetProcessTimes(h, &mut c, &mut e, &mut k, &mut u) != 0 {
+            Some(filetime_u64(c))
+        } else {
+            None
+        }
+    }
+}
+
+/// Creation time del processo (FILETIME u64): identifica univocamente un'istanza del PID.
+pub fn process_create_time(pid: u32) -> Option<u64> {
     unsafe {
         use windows_sys::Win32::Foundation::CloseHandle;
-        use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_TERMINATE};
-        let h = OpenProcess(PROCESS_TERMINATE, 0, pid);
+        use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
         if h.is_null() {
-            return false;
+            return None;
         }
-        let ok = TerminateProcess(h, 1) != 0;
+        let ct = create_time_of(h);
         CloseHandle(h);
-        ok
+        ct
     }
+}
+
+/// Percorso completo dell'eseguibile di un processo tramite handle aperto.
+fn image_of(h: windows_sys::Win32::Foundation::HANDLE) -> String {
+    unsafe {
+        use windows_sys::Win32::System::Threading::QueryFullProcessImageNameW;
+        let mut buf = [0u16; 520];
+        let mut len = buf.len() as u32;
+        if QueryFullProcessImageNameW(h, 0, buf.as_mut_ptr(), &mut len) != 0 {
+            String::from_utf16_lossy(&buf[..len as usize])
+        } else {
+            String::new()
+        }
+    }
+}
+
+/// Identità verificata di un processo: creation time + immagine, letti con lo stesso handle.
+pub fn identity_matches(pid: u32, expect_created: u64, expect_exe: &str) -> Option<bool> {
+    if pid == 0 {
+        return None;
+    }
+    unsafe {
+        use windows_sys::Win32::Foundation::CloseHandle;
+        use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
+        let h = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            return None;
+        }
+        let mut ok = true;
+        if expect_created != 0 {
+            match create_time_of(h) {
+                Some(c) if c == expect_created => {}
+                Some(_) => ok = false,
+                None => {}
+            }
+        }
+        if ok && !expect_exe.is_empty() {
+            let img = image_of(h).to_lowercase();
+            if !img.is_empty() && img != expect_exe.to_lowercase() {
+                ok = false;
+            }
+        }
+        CloseHandle(h);
+        Some(ok)
+    }
+}
+
+/// Termina il processo solo se e' ancora quello dello snapshot (stesso creation time e stesso
+/// eseguibile): un solo handle per verifica e TerminateProcess, nessuna finestra TOCTOU.
+pub fn terminate_verified(pid: u32, expect_created: u64, expect_exe: &str) -> KillOutcome {
+    unsafe {
+        use windows_sys::Win32::Foundation::{CloseHandle, GetLastError};
+        use windows_sys::Win32::System::Threading::{
+            OpenProcess, TerminateProcess, PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_TERMINATE,
+        };
+        let h = OpenProcess(PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION, 0, pid);
+        if h.is_null() {
+            let err = GetLastError();
+            return if err == 87 || !pid_alive(pid) { KillOutcome::NotFound } else { KillOutcome::AccessDenied };
+        }
+        if expect_created != 0 {
+            if let Some(c) = create_time_of(h) {
+                if c != expect_created {
+                    CloseHandle(h);
+                    return KillOutcome::TargetChanged;
+                }
+            }
+        }
+        if !expect_exe.is_empty() {
+            let img = image_of(h).to_lowercase();
+            if !img.is_empty() && img != expect_exe.to_lowercase() {
+                CloseHandle(h);
+                return KillOutcome::TargetChanged;
+            }
+        }
+        // processo gia' terminato (l'oggetto puo' restare vivo finche' qualcuno tiene un handle)
+        {
+            use windows_sys::Win32::System::Threading::GetExitCodeProcess;
+            let mut code: u32 = 0;
+            if GetExitCodeProcess(h, &mut code) != 0 && code != 259 {
+                CloseHandle(h);
+                return KillOutcome::NotFound;
+            }
+        }
+        let ok = TerminateProcess(h, 1);
+        let err = GetLastError();
+        CloseHandle(h);
+        if ok != 0 {
+            KillOutcome::Killed
+        } else {
+            match err {
+                5 | 6 => KillOutcome::AccessDenied,
+                87 => KillOutcome::NotFound,
+                _ => KillOutcome::Failed,
+            }
+        }
+    }
+}
+
+/// Compat: termina senza verifica d'identita' (solo per usi interni di diagnostica).
+pub fn terminate(pid: u32) -> bool {
+    terminate_verified(pid, 0, "") == KillOutcome::Killed
 }
 
 struct CloseCtx {
     pid: u32,
     posted: bool,
+    created: u64,
+    exe: String,
+    changed: bool,
 }
 
 unsafe extern "system" fn close_cb(hwnd: windows_sys::Win32::Foundation::HWND, lparam: isize) -> i32 {
@@ -68,19 +216,49 @@ unsafe extern "system" fn close_cb(hwnd: windows_sys::Win32::Foundation::HWND, l
     if !GetWindow(hwnd, GW_OWNER).is_null() {
         return 1;
     }
+    // il PID potrebbe essere stato riusato: controlla l'identita' prima di chiudere
+    if ctx.created != 0 || !ctx.exe.is_empty() {
+        match identity_matches(ctx.pid, ctx.created, &ctx.exe) {
+            Some(true) => {}
+            Some(false) => {
+                ctx.changed = true;
+                return 0;
+            }
+            None => return 0,
+        }
+    }
     let _ = PostMessageW(hwnd, WM_CLOSE, 0, 0);
     ctx.posted = true;
     1
 }
 
-/// Manda WM_CLOSE alla finestra principale del processo (se ne ha una visibile).
-pub fn close_main_window(pid: u32) -> bool {
+/// Esito della chiusura gentile: ok, finestra inesistente, oppure PID cambiato.
+pub enum CloseOutcome {
+    Posted,
+    NoWindow,
+    TargetChanged,
+}
+
+/// Manda WM_CLOSE alla finestra principale del processo, solo se il processo e' ancora quello
+/// dello snapshot (stesso creation time e stesso eseguibile).
+pub fn close_main_window_verified(pid: u32, expect_created: u64, expect_exe: &str) -> CloseOutcome {
     unsafe {
         use windows_sys::Win32::UI::WindowsAndMessaging::EnumWindows;
-        let mut ctx = CloseCtx { pid, posted: false };
+        let mut ctx = CloseCtx { pid, posted: false, created: expect_created, exe: expect_exe.to_string(), changed: false };
         EnumWindows(Some(close_cb), &mut ctx as *mut CloseCtx as isize);
-        ctx.posted
+        if ctx.posted {
+            CloseOutcome::Posted
+        } else if ctx.changed {
+            CloseOutcome::TargetChanged
+        } else {
+            CloseOutcome::NoWindow
+        }
     }
+}
+
+/// Compat: manda WM_CLOSE senza verifica d'identita'.
+pub fn close_main_window(pid: u32) -> bool {
+    matches!(close_main_window_verified(pid, 0, ""), CloseOutcome::Posted)
 }
 
 // ---------------------------------------------------------------------------
@@ -298,31 +476,139 @@ pub fn service_start_type(name: &str) -> u32 {
     }
 }
 
-pub fn service_stop(name: &str) -> bool {
-    unsafe {
-        use windows_sys::Win32::System::Services::*;
-        let (hscm, hsvc) = open_service(name, SERVICE_STOP | SERVICE_QUERY_STATUS | SERVICE_ENUMERATE_DEPENDENTS);
-        if hsvc == 0 {
-            if hscm != 0 {
-                CloseServiceHandle(hscm as _);
-            }
-            return false;
+/// Esito strutturato dello stop di un servizio: causa precisa, non un semplice booleano.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum StopOutcome {
+    Stopped,
+    AlreadyStopped,
+    NotFound,
+    AccessDenied,
+    /// Il servizio rifiuta il controllo di stop (non accetta richieste)
+    NotAccepted,
+    Timeout,
+    DependsOn,
+    Failed,
+}
+
+impl StopOutcome {
+    pub fn code(&self) -> &'static str {
+        match self {
+            StopOutcome::Stopped => "stopped",
+            StopOutcome::AlreadyStopped => "already-stopped",
+            StopOutcome::NotFound => "svc-not-found",
+            StopOutcome::AccessDenied => "access-denied",
+            StopOutcome::NotAccepted => "cannot-stop",
+            StopOutcome::Timeout => "stop-timeout",
+            StopOutcome::DependsOn => "dependent-running",
+            StopOutcome::Failed => "failed",
         }
-        let mut ss: SERVICE_STATUS = std::mem::zeroed();
-        let _ = ControlService(hsvc as _, SERVICE_CONTROL_STOP, &mut ss);
-        let mut waited = 0;
-        while waited < 100 {
-            let st = service_state(name);
-            if st != SERVICE_RUNNING && st != SERVICE_STOP_PENDING {
-                break;
-            }
-            std::thread::sleep(std::time::Duration::from_millis(100));
-            waited += 1;
-        }
-        CloseServiceHandle(hsvc as _);
-        CloseServiceHandle(hscm as _);
-        service_state(name) != SERVICE_RUNNING
     }
+    pub fn is_ok(&self) -> bool {
+        matches!(self, StopOutcome::Stopped | StopOutcome::AlreadyStopped)
+    }
+}
+
+unsafe fn svc_status_now(hsvc: windows_sys::Win32::System::Services::SC_HANDLE) -> Option<u32> {
+    use windows_sys::Win32::System::Services::*;
+    let mut ssp: SERVICE_STATUS_PROCESS = std::mem::zeroed();
+    let mut needed: u32 = 0;
+    let ok = QueryServiceStatusEx(
+        hsvc,
+        SC_STATUS_PROCESS_INFO,
+        &mut ssp as *mut _ as *mut u8,
+        std::mem::size_of::<SERVICE_STATUS_PROCESS>() as u32,
+        &mut needed,
+    );
+    if ok == 0 {
+        None
+    } else {
+        Some(ssp.dwCurrentState)
+    }
+}
+
+unsafe fn svc_has_active_dependents(hsvc: windows_sys::Win32::System::Services::SC_HANDLE) -> bool {
+    use windows_sys::Win32::System::Services::*;
+    let mut needed: u32 = 0;
+    let mut count: u32 = 0;
+    // con buffer nullo e size 0 la chiamata fallisce con ERROR_MORE_DATA se qualche dipendente e' attivo
+    let ok = EnumDependentServicesW(hsvc, SERVICE_ACTIVE, std::ptr::null_mut(), 0, &mut needed, &mut count);
+    ok == 0 && needed > 0
+}
+
+/// Ferma un servizio via SCM verificando ogni passo: stato iniziale, esito di ControlService,
+/// attesa di STOP_PENDING fino a STOPPED (timeout in millisecondi), dipendenti attivi.
+pub fn service_stop_ex(name: &str, timeout_ms: u64) -> StopOutcome {
+    unsafe {
+        use windows_sys::Win32::Foundation::GetLastError;
+        use windows_sys::Win32::System::Services::*;
+        let hscm = OpenSCManagerW(std::ptr::null(), std::ptr::null(), SC_MANAGER_CONNECT);
+        if hscm.is_null() {
+            return if GetLastError() == 5 { StopOutcome::AccessDenied } else { StopOutcome::NotFound };
+        }
+        let wn = wide(name);
+        let hsvc = OpenServiceW(hscm, wn.as_ptr(), SERVICE_STOP | SERVICE_QUERY_STATUS | SERVICE_ENUMERATE_DEPENDENTS);
+        if hsvc.is_null() {
+            let e = GetLastError();
+            CloseServiceHandle(hscm);
+            return match e {
+                1060 => StopOutcome::NotFound,
+                5 => StopOutcome::AccessDenied,
+                _ => StopOutcome::Failed,
+            };
+        }
+        let res = match svc_status_now(hsvc) {
+            Some(SERVICE_STOPPED) => StopOutcome::AlreadyStopped,
+            None => StopOutcome::Failed,
+            Some(_) => {
+                let mut ss: SERVICE_STATUS = std::mem::zeroed();
+                if ControlService(hsvc, SERVICE_CONTROL_STOP, &mut ss) == 0 {
+                    let e = GetLastError();
+                    match e {
+                        1062 => StopOutcome::AlreadyStopped,
+                        1051 => StopOutcome::DependsOn,
+                        5 => StopOutcome::AccessDenied,
+                        1061 | 1063 => {
+                            if svc_has_active_dependents(hsvc) {
+                                StopOutcome::DependsOn
+                            } else {
+                                StopOutcome::NotAccepted
+                            }
+                        }
+                        _ => StopOutcome::Failed,
+                    }
+                } else {
+                    let start = std::time::Instant::now();
+                    let mut out = StopOutcome::Timeout;
+                    loop {
+                        match svc_status_now(hsvc) {
+                            Some(SERVICE_STOPPED) => {
+                                out = StopOutcome::Stopped;
+                                break;
+                            }
+                            Some(_) => {}
+                            None => {
+                                out = StopOutcome::Failed;
+                                break;
+                            }
+                        }
+                        if start.elapsed().as_millis() as u64 >= timeout_ms {
+                            break;
+                        }
+                        std::thread::sleep(std::time::Duration::from_millis(120));
+                    }
+                    out
+                }
+            }
+        };
+        CloseServiceHandle(hsvc);
+        CloseServiceHandle(hscm);
+        res
+    }
+}
+
+/// Compat: true se il servizio ora e' fermo (o lo era gia').
+pub fn service_stop(name: &str) -> bool {
+    service_stop_ex(name, 4000).is_ok()
 }
 
 pub fn service_start(name: &str) -> bool {
@@ -555,5 +841,47 @@ pub fn relaunch_admin() -> bool {
             });
         }
         ok
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+
+    #[test]
+    fn identita_processo_verificata() {
+        let comspec = std::env::var("ComSpec").unwrap_or_else(|_| "C:\\Windows\\System32\\cmd.exe".into());
+        let mut child = Command::new(&comspec)
+            .args(["/C", "ping -n 20 127.0.0.1 > nul"])
+            .spawn()
+            .expect("spawn cmd");
+        std::thread::sleep(Duration::from_millis(300));
+        let pid = child.id();
+        let created = process_create_time(pid).expect("creation time");
+        assert_ne!(created, 0);
+        assert_eq!(identity_matches(pid, created, &comspec), Some(true));
+        // PID con creation time diverso -> target changed, nessun kill
+        assert_eq!(terminate_verified(pid, created + 1, ""), KillOutcome::TargetChanged);
+        // stesso pid, ma eseguibile atteso diverso -> target changed
+        assert_eq!(terminate_verified(pid, created, "c:\\windows\\system32\\notepad.exe"), KillOutcome::TargetChanged);
+        // identita' giusta -> termina
+        assert_eq!(terminate_verified(pid, created, &comspec), KillOutcome::Killed);
+        let _ = child.wait();
+        assert_eq!(terminate_verified(pid, created, &comspec), KillOutcome::NotFound);
+    }
+
+    #[test]
+    fn stop_servizio_inesistente() {
+        let o = service_stop_ex("EinherjarServizioCheNonEsiste", 500);
+        assert_eq!(o.code(), "svc-not-found");
+        assert!(!o.is_ok());
+    }
+
+    #[test]
+    fn percorsi_di_sistema() {
+        assert!(sys_dir().to_lowercase().ends_with("system32"));
+        assert!(sys_file("wsl.exe").to_lowercase().ends_with("system32\\wsl.exe"));
+        assert!(powershell_exe().to_lowercase().contains("powershell"));
     }
 }

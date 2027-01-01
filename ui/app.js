@@ -29,7 +29,7 @@ const I18N = {
     chipAddPlaceholder: "nome processo (es. obs64)", chipAddOk: "ok",
     flagsTitle: "Azioni rapide",
     fOverlay: "Tieni aperto NVIDIA Overlay", fHermes: "Tieni aperto Hermes", fEdge: "Tieni aperto Edge",
-    fSteam: "Chiudi Steam", fStream: "Tieni aperto Apollo/Sunshine", fDocker: "Chiudi Docker Desktop", fWsl: "Spegni WSL",
+    fSteam: "Chiudi Steam", fStream: "Tieni aperto Apollo/Sunshine", fDocker: "Chiudi Docker Desktop", fWsl: "Spegni WSL", fLogCmd: "Logga la command line completa (segreti mascherati)",
     searchPh: "Cerca processo...", refresh: "Aggiorna",
     colName: "Nome", colClass: "Classe", colProc: "Proc", colMb: "RAM (MB)", tipColMb: "Memoria RAM totale usata da questo programma", tipColMbSvc: "Memoria RAM del processo che ospita il servizio", tipSvcShared: "Processo condiviso (es. svchost): la RAM è quella dell'intero processo", fltAll: "Tutte le classi", tipProgFilter: "Filtra i processi per classe", tipSortName: "Ordina per nome", tipSortClass: "Ordina per classe", tipSortCount: "Ordina per numero di processi", tipSortPath: "Ordina per percorso", tipSortDisplay: "Ordina per descrizione", tipSortState: "Ordina per stato", tipSortRule: "Ordina per regola", fltSvcAll: "Tutti i servizi", tipSvcFilter: "Filtra i servizi per stato o regola", svcFltToStop: "Da fermare", svcFltBench: "Solo Bench", colPath: "Percorso", colAction: "Regola",
     actKill: "Chiudi", actKeep: "Tieni aperto", actBench: "Bench", actReset: "reset",
@@ -80,7 +80,7 @@ const I18N = {
     tipFHermes: "Tieni aperto Hermes durante il gaming",
     tipFEdge: "Tieni aperto Edge durante il gaming",
     tipFSteam: "Chiudi Steam durante il gaming",
-    tipFStream: "Tieni aperto Apollo/Sunshine durante il gaming", tipFDocker: "Chiudi Docker Desktop (chiusura pulita --quit) durante il gaming", tipFWsl: "Spegni WSL (wsl --shutdown) durante il gaming",
+    tipFStream: "Tieni aperto Apollo/Sunshine durante il gaming", tipFDocker: "Chiudi Docker Desktop (chiusura pulita --quit) durante il gaming", tipFWsl: "Spegni WSL (wsl --shutdown) durante il gaming", tipFLogCmd: "Scrive nel log la command line dei processi chiusi, con password e token mascherati",
     updTitle: "Aggiornamenti",
     updCurrent: "Versione attuale", updLatest: "Ultima release",
     updAvailable: "aggiornamento disponibile", updUpToDate: "Sei all'ultima versione.",
@@ -122,7 +122,7 @@ const I18N = {
     chipAddPlaceholder: "process name (e.g. obs64)", chipAddOk: "ok",
     flagsTitle: "Quick actions",
     fOverlay: "Keep NVIDIA Overlay open", fHermes: "Keep Hermes open", fEdge: "Keep Edge open",
-    fSteam: "Close Steam", fStream: "Keep Apollo/Sunshine open", fDocker: "Close Docker Desktop", fWsl: "Shut down WSL",
+    fSteam: "Close Steam", fStream: "Keep Apollo/Sunshine open", fDocker: "Close Docker Desktop", fWsl: "Shut down WSL", fLogCmd: "Log full command line (secrets masked)",
     searchPh: "Search process...", refresh: "Refresh",
     colName: "Name", colClass: "Class", colProc: "Proc", colMb: "RAM (MB)", tipColMb: "Total RAM used by this program", tipColMbSvc: "RAM of the process hosting the service", tipSvcShared: "Shared process (e.g. svchost): RAM is for the whole process", fltAll: "All classes", tipProgFilter: "Filter processes by class", tipSortName: "Sort by name", tipSortClass: "Sort by class", tipSortCount: "Sort by process count", tipSortPath: "Sort by path", tipSortDisplay: "Sort by description", tipSortState: "Sort by state", tipSortRule: "Sort by rule", fltSvcAll: "All services", tipSvcFilter: "Filter services by state or rule", svcFltToStop: "To stop", svcFltBench: "Bench only", colPath: "Path", colAction: "Rule",
     actKill: "Close", actKeep: "Keep open", actBench: "Bench", actReset: "reset",
@@ -173,7 +173,7 @@ const I18N = {
     tipFHermes: "Keep Hermes open while gaming",
     tipFEdge: "Keep Edge open while gaming",
     tipFSteam: "Close Steam while gaming",
-    tipFStream: "Keep Apollo/Sunshine open while gaming", tipFDocker: "Close Docker Desktop (clean --quit) while gaming", tipFWsl: "Shut down WSL (wsl --shutdown) while gaming",
+    tipFStream: "Keep Apollo/Sunshine open while gaming", tipFDocker: "Close Docker Desktop (clean --quit) while gaming", tipFWsl: "Shut down WSL (wsl --shutdown) while gaming", tipFLogCmd: "Write closed processes command line to the log, passwords and tokens masked",
     updTitle: "Updates",
     updCurrent: "Current version", updLatest: "Latest release",
     updAvailable: "update available", updUpToDate: "You are on the latest version.",
@@ -780,6 +780,8 @@ einherjar.exe --version</pre>
       <li>Servizi non fermati (<code>svc-skip</code> / <code>svc-fail</code>) = manca l'amministratore → «Riavvia come amministratore».</li>
       <li><b>Apollo / Sunshine</b> che non si chiude: l'host è <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (servizio <code>ApolloService</code>). Gira come SYSTEM, quindi serve l'amministratore; con «Tieni Apollo/Sunshine» spento Einherjar ora li chiude tutti e tre (log <code>kill</code> / <code>svc</code>).</li>
       <li><code>kill-fail</code> nel log: il processo non si è lasciato chiudere (di solito di SYSTEM senza amministratore).</li>
+      <li><b>Identità verificata</b>: prima di chiudere, Einherjar ricontrolla creation time ed eseguibile sullo stesso handle con cui termina; un PID riusato viene segnalato come <code>target-changed</code> e lasciato stare.</li>
+      <li><b>Stop servizi con motivo</b>: esiti SCM nel log (<code>stopped</code>, <code>already-stopped</code>, <code>access-denied</code>, <code>cannot-stop</code>, <code>stop-timeout</code>, <code>dependent-running</code>…); command line spenta di default, mascherata se attivata, log ruotati dopo 30 giorni / 10 MB.</li>
       <li><b>Aggiornamenti firmati</b>: ogni release è firmata con minisign; l'app verifica la firma prima di installare e torna all'exe precedente se il nuovo non parte. <code>einherjar.exe verify file.exe</code> per il controllo a mano.</li>
       <li><b>Stato atomico e lock</b>: <code>state.json</code> viene scritto dopo ogni azione (con copia .bak); un lock impedisce due esecuzioni/ripristini insieme (GUI + CLI); un ripristino incompleto resta in sospeso con le sole voci mancanti.</li>
       <li><b>Processi protetti</b>: i processi di sistema e critici (system, smss, csrss, winlogon, services, lsass, svchost, dwm, einherjar…) non vengono mai toccati, nemmeno se scritti in una regola o in <code>extra_kill</code>; vengono ripuliti dalla configurazione.</li>
@@ -869,6 +871,8 @@ einherjar.exe --version</pre>
       <li>Services not stopped (<code>svc-skip</code> / <code>svc-fail</code>) = missing administrator → «Restart as administrator».</li>
       <li><b>Apollo / Sunshine</b> not closing: the host is <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (service <code>ApolloService</code>). It runs as SYSTEM, so it needs administrator; with «Keep Apollo/Sunshine» off Einherjar now kills all three (log <code>kill</code> / <code>svc</code>).</li>
       <li><code>kill-fail</code> in the log: the process refused to close (usually SYSTEM-owned without administrator).</li>
+      <li><b>Verified identity</b>: before closing, Einherjar re-checks creation time and executable on the same handle it terminates; a reused PID is reported as <code>target-changed</code> and left alone.</li>
+      <li><b>Service stops with reason</b>: SCM outcome codes (<code>stopped</code>, <code>already-stopped</code>, <code>access-denied</code>, <code>cannot-stop</code>, <code>stop-timeout</code>, <code>dependent-running</code>…) in the log; command line is off by default, redacted when enabled, logs rotate after 30 days / 10 MB.</li>
       <li><b>Signed updates</b>: every release is signed with minisign; the app verifies the signature before installing and rolls back to the previous exe if the new one does not start. <code>einherjar.exe verify file.exe</code> checks by hand.</li>
       <li><b>Atomic state &amp; lock</b>: <code>state.json</code> is written after every action (.bak kept); a lock prevents two runs/restores at once (GUI + CLI); an incomplete restore stays pending with only the missing items.</li>
       <li><b>Protected processes</b>: system and critical processes (system, smss, csrss, winlogon, services, lsass, svchost, dwm, einherjar…) are never touched, even if written in a rule or in <code>extra_kill</code>; they are cleaned out of the config.</li>
@@ -1221,7 +1225,7 @@ async function boot() {
     await refreshSvcs();
   });
 
-  document.querySelectorAll("#fOverlay,#fHermes,#fEdge,#fSteam,#fStream,#fDocker,#fWsl").forEach(el => {
+  document.querySelectorAll("#fOverlay,#fHermes,#fEdge,#fSteam,#fStream,#fDocker,#fWsl,#fLogCmd").forEach(el => {
     el.addEventListener("change", async () => {
       cfg.flags.keep_overlay = $("fOverlay").checked;
       cfg.flags.keep_hermes = $("fHermes").checked;
@@ -1230,6 +1234,7 @@ async function boot() {
       cfg.flags.keep_streaming = $("fStream").checked;
       cfg.flags.kill_docker = $("fDocker").checked;
       cfg.flags.kill_wsl = $("fWsl").checked;
+      cfg.log_cmd = $("fLogCmd").checked;
       await saveCfg();
       refreshRows(); renderChips();
     });
@@ -1298,6 +1303,7 @@ function applyCfgToInputs() {
   $("fStream").checked = !!cfg.flags.keep_streaming;
   $("fDocker").checked = cfg.flags.kill_docker !== false;
   $("fWsl").checked = cfg.flags.kill_wsl !== false;
+  $("fLogCmd").checked = !!cfg.log_cmd;
 }
 
 window.addEventListener("DOMContentLoaded", boot);

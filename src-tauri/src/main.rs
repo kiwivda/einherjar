@@ -438,6 +438,118 @@ fn cli_audit(args: &[String]) -> i32 {
     0
 }
 
+const HELP: &str = "Einherjar — Gaming/Bench Mode
+Uso: einherjar.exe <comando> [opzioni]
+
+Comandi:
+  gaming  [--dry-run] [--json] [--keep-hermes] [--no-keep-overlay] [--keep-edge] [--kill-steam]
+          [--keep-streaming] [--keep-docker|--kill-docker] [--keep-wsl|--kill-wsl]
+  bench   [stesse opzioni di gaming]
+  restore [--dry-run] [--json]
+  audit | classify [--json]
+  status
+  svc table | svc <nome> [state|start|stop]
+  ps [--json] [--session N] [--name PAT] [--sort name|pid|mem|session]
+  verify <file> [-x firma.minisig]
+  check-update | upd-download | upd-apply
+  --selftest [--print] | --version | --help
+
+Codici di uscita: 0 ok · 1 errore · 2 uso/argomenti · 3 operazione gia' in corso (lock) · 5 ripristino parziale
+";
+
+/// einherjar.exe ps [--json] [--session N] [--name PAT] [--sort name|pid|mem|session]
+fn cli_ps(args: &[String]) -> i32 {
+    let mut json = false;
+    let mut session: Option<u32> = None;
+    let mut name_pat = String::new();
+    let mut sort = "mem".to_string();
+    let mut i = 1;
+    while i < args.len() {
+        match args[i].as_str() {
+            "--json" => json = true,
+            "--session" => {
+                i += 1;
+                match args.get(i).and_then(|x| x.parse::<u32>().ok()) {
+                    Some(n) => session = Some(n),
+                    None => {
+                        con_print("ps: --session vuole un numero\n");
+                        return 2;
+                    }
+                }
+            }
+            "--name" => {
+                i += 1;
+                match args.get(i) {
+                    Some(x) => name_pat = x.to_lowercase(),
+                    None => {
+                        con_print("ps: --name vuole un testo\n");
+                        return 2;
+                    }
+                }
+            }
+            "--sort" => {
+                i += 1;
+                match args.get(i).map(|x| x.as_str()) {
+                    Some("name") => sort = "name".into(),
+                    Some("pid") => sort = "pid".into(),
+                    Some("mem") => sort = "mem".into(),
+                    Some("session") => sort = "session".into(),
+                    _ => {
+                        con_print("ps: --sort accetta name|pid|mem|session\n");
+                        return 2;
+                    }
+                }
+            }
+            other if other.starts_with('-') => {
+                con_print(&format!("ps: opzione sconosciuta {}\n", other));
+                return 2;
+            }
+            other => {
+                // compatibilita': primo argomento posizionale = filtro per nome
+                if name_pat.is_empty() {
+                    name_pat = other.to_lowercase();
+                } else {
+                    con_print(&format!("ps: argomento di troppo {}\n", other));
+                    return 2;
+                }
+            }
+        }
+        i += 1;
+    }
+    let mut snap: Vec<engine::ProcInfo> = engine::snapshot()
+        .into_iter()
+        .filter(|p| session.map(|s| p.session == s).unwrap_or(true))
+        .filter(|p| name_pat.is_empty() || p.name.contains(&name_pat) || p.exe.to_lowercase().contains(&name_pat))
+        .collect();
+    match sort.as_str() {
+        "name" => snap.sort_by(|a, b| a.name.cmp(&b.name).then(a.pid.cmp(&b.pid))),
+        "pid" => snap.sort_by_key(|p| p.pid),
+        "session" => snap.sort_by(|a, b| a.session.cmp(&b.session).then(a.name.cmp(&b.name))),
+        _ => snap.sort_by(|a, b| b.mem_mb.partial_cmp(&a.mem_mb).unwrap_or(std::cmp::Ordering::Equal)),
+    }
+    if json {
+        let rows: Vec<serde_json::Value> = snap
+            .iter()
+            .map(|p| {
+                serde_json::json!({
+                    "pid": p.pid, "ppid": p.ppid, "name": p.name, "session": p.session,
+                    "mb": (p.mem_mb * 10.0).round() / 10.0, "created": p.created, "exe": p.exe
+                })
+            })
+            .collect();
+        con_print(&(serde_json::to_string_pretty(&rows).unwrap_or_default() + "\n"));
+    } else {
+        for p in &snap {
+            con_print(&format!(
+                "{:>7} {:>7} s{:<3} {:>8.1}MB  {:<28} {}\n",
+                p.pid, p.ppid, p.session, p.mem_mb, p.name, p.exe
+            ));
+        }
+        con_print(&format!("totale={}\n", snap.len()));
+    }
+    0
+}
+
 fn write_selftest() -> SysState {
     let st = current_state();
     let _ = fs::create_dir_all(engine::log_dir());
@@ -462,6 +574,10 @@ fn main() {
             con_print(&format!("Einherjar {}\n", env!("CARGO_PKG_VERSION")));
             return;
         }
+        "--help" | "-h" | "help" => {
+            con_print(HELP);
+            return;
+        }
         "gaming" => {
             std::process::exit(cli_run(Mode::Gaming, &args));
         }
@@ -475,18 +591,7 @@ fn main() {
             std::process::exit(cli_audit(&args));
         }
         "ps" => {
-            // debug: einherjar.exe ps <sottostringa>
-            let pat = args.get(1).cloned().unwrap_or_default().to_lowercase();
-            let snap = engine::snapshot();
-            let mut n = 0;
-            for p in snap.iter() {
-                if pat.is_empty() || p.name.contains(&pat) || p.exe.to_lowercase().contains(&pat) {
-                    con_print(&format!("name={} pid={} ppid={} sess={} mb={:.1} exe={}\n", p.name, p.pid, p.ppid, p.session, p.mem_mb, p.exe));
-                    n += 1;
-                }
-            }
-            con_print(&format!("totale snapshot={} match={}\n", snap.len(), n));
-            std::process::exit(0);
+            std::process::exit(cli_ps(&args));
         }
         "status" => {
             let st = current_state();
@@ -504,9 +609,13 @@ fn main() {
             }
             let action = args.get(2).cloned().unwrap_or_else(|| "state".into());
             let out = match action.as_str() {
-                "stop" => format!("stop {} -> {}\n", name, sys::service_stop(&name)),
+                "stop" => {
+                    let o = sys::service_stop_ex(&name, 4000);
+                    format!("stop {} -> {} ({})\n", name, o.is_ok(), o.code())
+                }
                 "start" => format!("start {} -> {}\n", name, sys::service_start(&name)),
-                _ => format!("{} state={} start_type={}\n", name, sys::service_state(&name), sys::service_start_type(&name)),
+                "state" | "" => format!("{} state={} start_type={}\n", name, sys::service_state(&name), sys::service_start_type(&name)),
+                other => format!("azione sconosciuta: {} (usa state|start|stop)\n", other),
             };
             con_print(&out);
             std::process::exit(0);

@@ -2,6 +2,30 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [0.12.0] — 2027-01-01
+
+Identita' del processo, stop servizi verificato, CLI completa, log puliti.
+- **Niente piu' PID "cieco" (TOCTOU)**: `ProcInfo.created` (creation time FILETIME via `GetProcessTimes`,
+  `sys::process_create_time`); `terminate_verified()` apre **un solo handle** con
+  `PROCESS_TERMINATE | PROCESS_QUERY_LIMITED_INFORMATION`, verifica creation time + immagine
+  (`QueryFullProcessImageNameW`) e termina; se il PID e' stato riusato restituisce `TargetChanged` e nel log compare
+  `target-changed` (con `expectedCreated`/`expectedExe`) distinto da `kill-fail` (che ora porta `reason`:
+  `access-denied|not-found|failed`). Anche la chiusura gentile (`WM_CLOSE`) verifica l'identita' prima di postare
+  (`close_main_window_verified`); processo gia' terminato → `not-found`, non errore generico.
+- **Servizi via SCM con esito strutturato**: `sys::service_stop_ex(name, timeout_ms)` → `StopOutcome`
+  (`stopped|already-stopped|svc-not-found|access-denied|cannot-stop|stop-timeout|dependent-running|failed`);
+  controlla lo stato iniziale, l'esito di `ControlService` (1051/1061/1062/1063/5), i dipendenti attivi
+  (`EnumDependentServicesW`) e attende `STOP_PENDING → STOPPED` con timeout 4 s. Log `svc-result` per ogni servizio e
+  `svc-fail` con `reason`. `svc <nome> stop` stampa l'esito.
+- **CLI**: `ps [--json] [--session N] [--name PAT] [--sort name|pid|mem|session]` (con `created` nel JSON), `--help`,
+  argomenti validati con uscita 2, `svc <nome> stop` strutturato; codici di uscita 0/1/2/3/5 documentati nell'help.
+- **Log**: la command line completa non si scrive di default (solo nome/percorso/PID/`created`); opzione
+  `log_cmd` in Advanced per includerla, sempre passata da `redact_cmd()` (password/token/secret/API key, `KEY=VAL`,
+  credenziali negli URL, `Bearer`/`Basic`). Rotazione automatica in `%LOCALAPPDATA%\Einherjar\logs`: elimina i
+  `.jsonl` piu' vecchi di 30 giorni e, oltre 10 MB totali, i piu' vecchi fino a rientrare.
+- **Test**: 21 test unitari (identita' processo con processo reale, stop servizio inesistente, percorsi di sistema,
+  redazione segreti, rotazione log per eta' e dimensione).
+
 ## [0.11.0] — 2027-01-01
 
 Stato transazionale, aggiornamenti firmati, lock fra GUI e CLI, configurazione validata.

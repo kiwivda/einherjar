@@ -81,10 +81,12 @@ pub struct Config {
     pub chips: Vec<Chip>,
     /// true dopo che l'utente ha completato (o saltato esplicitamente) l'onboarding
     pub onboarded: bool,
+    /// Scrivi la command line completa nel log (di default solo il percorso, con redazione dei segreti)
+    pub log_cmd: bool,
 }
 impl Default for Config {
     fn default() -> Self {
-        Self { lang: "it".into(), flags: Flags::default(), extra_kill: vec![], extra_keep: vec![], extra_bench: vec![], extra_keep_svc: vec![], chips: vec![], onboarded: false }
+        Self { lang: "it".into(), flags: Flags::default(), extra_kill: vec![], extra_keep: vec![], extra_bench: vec![], extra_keep_svc: vec![], chips: vec![], onboarded: false, log_cmd: false }
     }
 }
 
@@ -231,6 +233,8 @@ pub struct ProcInfo {
     pub cmd: String,
     pub mem_mb: f64,
     pub session: u32,
+    /// Creation time FILETIME (0 se non accessibile): identifica l'istanza del PID
+    pub created: u64,
 }
 
 pub fn norm(name: &str) -> String {
@@ -260,6 +264,7 @@ pub fn snapshot() -> Vec<ProcInfo> {
                 .or_else(|| sys::pid_session(pid.as_u32()))
                 .or_else(|| p.session_id().map(|x| x.as_u32()))
                 .unwrap_or(u32::MAX),
+            created: sys::process_create_time(pid.as_u32()).unwrap_or(0),
         })
         .collect()
 }
@@ -720,6 +725,112 @@ pub struct Log {
     pub lines: Vec<String>,
     pub enabled: bool,
 }
+
+/// Maschera i segreti in una command line: valori dopo flag sensibili, KEY=VAL,
+/// credenziali negli URL e token Bearer. Non tocca i percorsi normali.
+pub fn redact_cmd(cmd: &str) -> String {
+    let mut s = cmd.to_string();
+    // credenziali in URL: scheme://user:pass@host -> scheme://***@host
+    let mut out = String::new();
+    let mut rest = s.as_str();
+    while let Some(i) = rest.find("://") {
+        let (head, tail) = rest.split_at(i + 3);
+        out.push_str(head);
+        if let Some(at) = tail.find('@') {
+            let auth = &tail[..at];
+            if auth.contains(':') && !auth.contains('/') {
+                out.push_str("***");
+                rest = &tail[at..];
+                continue;
+            }
+        }
+        rest = tail;
+    }
+    out.push_str(rest);
+    s = out;
+    // Bearer/Basic <token>
+    let low = s.to_lowercase();
+    for scheme in ["bearer ", "basic "] {
+        if let Some(i) = low.find(scheme) {
+            let start = i + scheme.len();
+            let end = s[start..].find(char::is_whitespace).map(|x| start + x).unwrap_or(s.len());
+            if end > start {
+                s.replace_range(start..end, "***");
+            }
+        }
+    }
+    // flag --password X / --token=X / -p X ecc.
+    let tokens: Vec<&str> = s.split(' ').collect();
+    let mut rebuilt: Vec<String> = Vec::with_capacity(tokens.len());
+    let mut mask_next = false;
+    for tok in tokens {
+        if mask_next {
+            rebuilt.push("***".into());
+            mask_next = false;
+            continue;
+        }
+        let tl = tok.to_lowercase();
+        let is_sensitive = ["password", "passwd", "pwd", "token", "secret", "apikey", "api_key", "api-key", "access_key", "auth", "credential", "session", "cookie", "private_key"];
+        let bare = tl.trim_start_matches('-').split('=').next().unwrap_or("");
+        if tl.contains('=') && is_sensitive.iter().any(|k| bare == *k || bare.ends_with(k)) {
+            let name = tok.split('=').next().unwrap_or("");
+            rebuilt.push(format!("{}=***", name));
+            continue;
+        }
+        if tl.starts_with('-') && is_sensitive.iter().any(|k| bare == *k || bare.ends_with(k)) {
+            rebuilt.push(tok.to_string());
+            mask_next = true;
+            continue;
+        }
+        rebuilt.push(tok.to_string());
+    }
+    rebuilt.join(" ")
+}
+
+/// Rotazione log: elimina i *.jsonl piu' vecchi di max_age_days e, se il totale supera max_bytes,
+/// elimina i piu' vecchi fino a rientrare. Restituisce quanti file ha rimosso.
+pub fn prune_logs_in(dir: &Path, max_age_days: u64, max_bytes: u64) -> usize {
+    let now = std::time::SystemTime::now();
+    let max_age = Duration::from_secs(max_age_days * 86400);
+    let mut files: Vec<(std::time::SystemTime, u64, PathBuf)> = Vec::new();
+    let mut removed = 0usize;
+    if let Ok(rd) = fs::read_dir(dir) {
+        for e in rd.flatten() {
+            let p = e.path();
+            let name = e.file_name().to_string_lossy().to_string();
+            if !name.ends_with(".jsonl") {
+                continue;
+            }
+            if let Ok(md) = e.metadata() {
+                let m = md.modified().unwrap_or(now);
+                if now.duration_since(m).map(|d| d > max_age).unwrap_or(false) {
+                    if fs::remove_file(&p).is_ok() {
+                        removed += 1;
+                    }
+                    continue;
+                }
+                files.push((m, md.len(), p));
+            }
+        }
+    }
+    let mut total: u64 = files.iter().map(|x| x.1).sum();
+    files.sort_by_key(|x| x.0);
+    for (_, len, p) in files.into_iter() {
+        if total <= max_bytes {
+            break;
+        }
+        if fs::remove_file(&p).is_ok() {
+            removed += 1;
+            total = total.saturating_sub(len);
+        }
+    }
+    removed
+}
+
+/// Rotazione dei log del profilo: 30 giorni, 10 MB totali.
+pub fn prune_logs() -> usize {
+    prune_logs_in(&log_dir(), 30, 10 * 1024 * 1024)
+}
 impl Log {
     pub fn new(prefix: &str, enabled: bool) -> Log {
         let _ = fs::create_dir_all(log_dir());
@@ -846,10 +957,16 @@ impl<'a> Runner<'a> {
                 || self.cfg.extra_kill.iter().any(|x| x == &p.name)
                 || app_conditional(&p.name)
                 || is_bench_name(&p.name, &self.cfg));
-        self.log.push(serde_json::json!({
-            "t": "kill", "name": p.name, "pid": p.pid, "path": p.exe, "cmd": p.cmd,
-            "ws": (p.mem_mb * 10.0).round() / 10.0, "mode": mode, "restart": restart, "session": p.session
-        }));
+        let mut ev = serde_json::json!({
+            "t": "kill", "name": p.name, "pid": p.pid, "path": p.exe,
+            "ws": (p.mem_mb * 10.0).round() / 10.0, "mode": mode, "restart": restart, "session": p.session,
+            "created": p.created
+        });
+        // la command line completa si scrive solo se l'utente lo chiede, sempre redatta
+        if self.cfg.log_cmd {
+            ev["cmd"] = serde_json::json!(redact_cmd(&p.cmd));
+        }
+        self.log.push(ev);
         if restart {
             let exists = self.state.apps.iter().any(|a| a.path.eq_ignore_ascii_case(&p.exe));
             if !exists {
@@ -888,27 +1005,43 @@ impl<'a> Runner<'a> {
             return true;
         }
         let mut ok = false;
+        let mut changed = false;
         if mode == "graceful" {
-            let posted = sys::close_main_window(p.pid);
-            if posted {
-                let mut waited = 0;
-                while waited < 15 {
-                    // attende la chiusura fino a 1.5 s
-                    let alive = snapshot().iter().any(|x| x.pid == p.pid);
-                    if !alive {
-                        ok = true;
-                        break;
+            match sys::close_main_window_verified(p.pid, p.created, &p.exe) {
+                sys::CloseOutcome::Posted => {
+                    let mut waited = 0;
+                    while waited < 15 {
+                        // attende la chiusura fino a 1.5 s
+                        if !sys::pid_alive(p.pid) {
+                            ok = true;
+                            break;
+                        }
+                        std::thread::sleep(Duration::from_millis(100));
+                        waited += 1;
                     }
-                    std::thread::sleep(Duration::from_millis(100));
-                    waited += 1;
+                }
+                sys::CloseOutcome::TargetChanged => changed = true,
+                sys::CloseOutcome::NoWindow => {}
+            }
+        }
+        if !ok && !changed {
+            match sys::terminate_verified(p.pid, p.created, &p.exe) {
+                sys::KillOutcome::Killed => ok = true,
+                sys::KillOutcome::TargetChanged => changed = true,
+                other => {
+                    self.log.push(serde_json::json!({
+                        "t":"kill-fail","name":p.name,"pid":p.pid,"mode":mode,"reason":other.code()
+                    }));
                 }
             }
         }
-        if !ok {
-            ok = sys::terminate(p.pid);
+        if changed {
+            // il PID ora e' di un altro processo: non e' un errore di chiusura, si registra a parte
+            self.log.push(serde_json::json!({
+                "t":"target-changed","name":p.name,"pid":p.pid,"expectedCreated":p.created,"expectedExe":p.exe,"mode":mode
+            }));
         }
         if !ok {
-            self.log.push(serde_json::json!({"t":"kill-fail","name":p.name,"pid":p.pid,"mode":mode}));
             self.dead.remove(&p.pid);
             self.killed = self.killed.saturating_sub(1);
             self.freed_mb -= p.mem_mb;
@@ -1162,8 +1295,13 @@ impl<'a> Runner<'a> {
             }
             self.log.push(serde_json::json!({"t":"svc","name":s.name,"display":s.display,"action":"stop"}));
             self.say(&format!("   - servizio {}", s.name), "svc", 66);
-            let ok = if self.dry_run { true } else { sys::service_stop(&s.name) };
-            if ok {
+            let outcome = if self.dry_run {
+                sys::StopOutcome::Stopped
+            } else {
+                sys::service_stop_ex(&s.name, 4000)
+            };
+            self.log.push(serde_json::json!({"t":"svc-result","name":s.name,"outcome":outcome.code()}));
+            if outcome.is_ok() {
                 if !self.state.services.iter().any(|x| x == &s.name) {
                     self.state.services.push(s.name.clone());
                 }
@@ -1171,7 +1309,7 @@ impl<'a> Runner<'a> {
                 stopped.push(s.name.clone());
                 self.stopped_svcs += 1;
             } else {
-                self.log.push(serde_json::json!({"t":"svc-fail","name":s.name}));
+                self.log.push(serde_json::json!({"t":"svc-fail","name":s.name,"reason":outcome.code()}));
             }
         }
         let _ = stopped;
@@ -1248,6 +1386,7 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, cb: &dyn Fn(E
     cb(Ev { phase: "init".into(), pct: 1, current: "Scansione processi...".into(), elapsed: 0, line: Some("Avvio scansione processi...".into()) });
     let snap0 = snapshot();
     let before = stats(snap0.len());
+    prune_logs();
     let log = Log::new(if dry_run { "dryrun" } else { "run" }, true);
     let mut prev = load_state();
     if !prev.active {
@@ -1404,6 +1543,7 @@ pub fn restore(dry_run: bool, cb: &dyn Fn(Ev)) -> Result<RestoreOutcome, String>
     let _lock = if dry_run { None } else { Some(crate::lock::Lock::acquire()?) };
     let t0 = Instant::now();
     let mut out = RestoreOutcome { dry_run, ..Default::default() };
+    prune_logs();
     let mut log = Log::new(if dry_run { "restore-dryrun" } else { "restore" }, true);
     let st = match try_load_state() {
         Ok(s) => s,
@@ -1760,5 +1900,50 @@ mod tests {
         sanitize_config(&mut c4);
         assert_eq!(c4.extra_bench, vec!["hwinfo64".to_string()]);
     }
+
+
+    #[test]
+    fn redazione_segreti() {
+        assert_eq!(redact_cmd("app.exe --password hunter2 --user bob"), "app.exe --password *** --user bob");
+        assert_eq!(redact_cmd("app.exe --token=abc123 --x 1"), "app.exe --token=*** --x 1");
+        assert_eq!(redact_cmd("curl https://user:pass@example.com/x"), "curl https://***@example.com/x");
+        assert_eq!(redact_cmd("app.exe Authorization: Bearer abc.def"), "app.exe Authorization: Bearer ***");
+        assert_eq!(redact_cmd("app.exe -c C:\\\\Program Files\\\\ok"), "app.exe -c C:\\\\Program Files\\\\ok");
+        assert_eq!(redact_cmd("API_KEY=zzz.exe"), "API_KEY=***");
+    }
+
+    #[test]
+    fn rotazione_log_per_eta_e_dimensione() {
+        let dir = std::env::temp_dir().join(format!("einherjar-logs-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        let old = dir.join("run-old.jsonl");
+        let a = dir.join("run-a.jsonl");
+        let b = dir.join("run-b.jsonl");
+        let keep = dir.join("nota.txt");
+        fs::write(&old, vec![b'x'; 100]).unwrap();
+        fs::write(&a, vec![b'x'; 100]).unwrap();
+        fs::write(&b, vec![b'x'; 100]).unwrap();
+        fs::write(&keep, b"txt").unwrap();
+        // invecchia old di 40 giorni
+        set_file_mtime(&old).unwrap();
+        // eta': rimuove solo old
+        let _ = prune_logs_in(&dir, 30, 1000);
+        assert!(!old.exists());
+        assert!(a.exists() && b.exists());
+        // dimensione: con cap 150 byte resta un solo .jsonl
+        let _ = prune_logs_in(&dir, 30, 150);
+        let left: Vec<_> = fs::read_dir(&dir).unwrap().flatten().filter(|e| e.file_name().to_string_lossy().ends_with(".jsonl")).collect();
+        assert_eq!(left.len(), 1);
+        assert!(keep.exists(), "i file non .jsonl non si toccano");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+fn set_file_mtime(p: &Path) -> std::io::Result<()> {
+    // imposta l'ultima modifica a 40 giorni fa (File::set_modified, Rust >= 1.75)
+    let when = std::time::SystemTime::now() - std::time::Duration::from_secs(40 * 86400);
+    let f = fs::OpenOptions::new().write(true).open(p)?;
+    f.set_modified(when)
+}
 
 }

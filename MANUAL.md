@@ -94,6 +94,21 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
 - **Config protetta**: limiti su nomi e chip; `config.json` illeggibile viene copiato in `config.json.bak` e l'app parte
   con i valori predefiniti mostrando l'avviso.
 
+
+### Processi, servizi, log (dalla 0.12.0)
+
+- **Identità verificata**: prima di chiudere un processo Einherjar controlla creation time e percorso con lo stesso
+  handle che usa per terminarlo; se nel frattempo il PID è passato a un altro processo lo segnala come
+  `target-changed` e non lo tocca. Anche la chiusura gentile (WM_CLOSE) fa lo stesso controllo.
+- **Stop servizi verificato**: ogni fermata passa da SCM con esito esplicito (`stopped`, `already-stopped`,
+  `svc-not-found`, `access-denied`, `cannot-stop`, `stop-timeout`, `dependent-running`, `failed`) e attesa con timeout;
+  nel log trovi `svc-result` per ognuno e `svc-fail` con il motivo.
+- **Log**: di default niente command line (solo percorso). In Advanced puoi attivare «Logga la command line completa»:
+  password, token, chiavi API e credenziali negli URL vengono sempre mascherati. I log oltre 30 giorni o oltre 10 MB
+  totali vengono ruotati automaticamente.
+- **CLI**: `einherjar.exe --help` elenca comandi e codici di uscita (0 ok, 1 errore, 2 uso, 3 lock occupato,
+  5 ripristino parziale); `einherjar.exe ps --json --session 1 --sort mem --name chrome` per ispezionare i processi.
+
 ### Advanced: due linguette — Programmi e Servizi
 
 In cima alla scheda Advanced ci sono due linguette:
