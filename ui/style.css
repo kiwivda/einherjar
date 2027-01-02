@@ -63,7 +63,8 @@ h1{margin:0;font-size:22px;letter-spacing:5px;color:var(--gold)}
 .tbl th{position:sticky;top:0;background:#1a1516;text-align:left;padding:10px 12px;font-size:12px;text-transform:uppercase;letter-spacing:1.2px;color:var(--muted);border-bottom:1px solid var(--line)}
 .tbl td{padding:8px 12px;border-bottom:1px solid #1d1718;vertical-align:middle}
 .tbl td.num{text-align:right}
-.tbl td.path{color:var(--muted);max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl td.path{color:var(--muted);max-width:230px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tbl td.desc{color:var(--text);max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .badge-cls{font-size:12px;border-radius:999px;padding:2px 8px;border:1px solid var(--line);letter-spacing:.5px}
 .cls-kill{color:var(--red-hot);border-color:#5a1a1f}
 .cls-cond{color:var(--gold);border-color:var(--gold-dim)}

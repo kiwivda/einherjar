@@ -143,6 +143,18 @@ Le stesse 5 voci di base stanno in Advanced nel pannello **Azioni rapide**. Ogni
   chiusi e tempo, con il delta. La prima corsa diventa il riferimento. Da CLI: `einherjar.exe history`.
 - **Nessun profilo extra**: le modalità restano due, Gaming e Bench; nessun avvio automatico legato ai giochi.
 
+
+### «Cosa fa» — spiegazioni in chiaro (dalla 1.1.0)
+
+- Nella tabella **Programmi** (dopo Percorso) e in **Servizi** (al posto della vecchia Descrizione) c'è la colonna
+  **Cosa fa**: una frase che dice a cosa serve quella voce.
+- Da dove viene: dizionario integrato IT/EN (`desc.rs`) per i nomi noti — liste del motore, strumenti di misura,
+  processi di sistema, servizi di Windows, prefissi per i servizi per utente (`cbdhsvc_105d64` ecc.); per gli altri
+  programmi la descrizione dell'exe letta dalle risorse di versione (`FileDescription`); per gli altri servizi il nome
+  visualizzato di Windows.
+- Testo intero nel tooltip della cella; la **ricerca** trova anche per descrizione («telemetria» → DiagTrack, dptftcs);
+  il pannello **?** mostra «Cosa fa»; nell'anteprima ogni riga ha la descrizione nel tooltip. Colonna ordinabile.
+
 ### Advanced: due linguette — Programmi e Servizi
 
 In cima alla scheda Advanced ci sono due linguette:

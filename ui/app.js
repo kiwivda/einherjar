@@ -31,7 +31,7 @@ const I18N = {
     fOverlay: "Tieni aperto NVIDIA Overlay", fHermes: "Tieni aperto Hermes", fEdge: "Tieni aperto Edge",
     fSteam: "Chiudi Steam", fStream: "Tieni aperto Apollo/Sunshine", fDocker: "Chiudi Docker Desktop", fWsl: "Spegni WSL", fLogCmd: "Logga la command line completa (segreti mascherati)",
     searchPh: "Cerca processo...", refresh: "Aggiorna",
-    colName: "Nome", colClass: "Classe", colProc: "Proc", colMb: "RAM (MB)", tipColMb: "Memoria RAM totale usata da questo programma", tipColMbSvc: "Memoria RAM del processo che ospita il servizio", tipSvcShared: "Processo condiviso (es. svchost): la RAM è quella dell'intero processo", fltAll: "Tutte le classi", tipProgFilter: "Filtra i processi per classe", tipSortName: "Ordina per nome", tipSortClass: "Ordina per classe", tipSortCount: "Ordina per numero di processi", tipSortPath: "Ordina per percorso", tipSortDisplay: "Ordina per descrizione", tipSortState: "Ordina per stato", tipSortRule: "Ordina per regola", fltSvcAll: "Tutti i servizi", tipSvcFilter: "Filtra i servizi per stato o regola", svcFltToStop: "Da fermare", svcFltBench: "Solo Bench", colPath: "Percorso", colAction: "Regola",
+    colName: "Nome", colClass: "Classe", colProc: "Proc", colMb: "RAM (MB)", tipColMb: "Memoria RAM totale usata da questo programma", tipColMbSvc: "Memoria RAM del processo che ospita il servizio", tipSvcShared: "Processo condiviso (es. svchost): la RAM è quella dell'intero processo", fltAll: "Tutte le classi", tipProgFilter: "Filtra i processi per classe", tipSortName: "Ordina per nome", tipSortClass: "Ordina per classe", tipSortCount: "Ordina per numero di processi", tipSortPath: "Ordina per percorso", tipSortDisplay: "Ordina per descrizione", tipSortState: "Ordina per stato", tipSortRule: "Ordina per regola", fltSvcAll: "Tutti i servizi", tipSvcFilter: "Filtra i servizi per stato o regola", svcFltToStop: "Da fermare", svcFltBench: "Solo Bench", colPath: "Percorso", colAction: "Regola", colWhat: "Cosa fa", tipSortWhat: "Ordina per cosa fa", tipColWhat: "Spiegazione in chiaro: a cosa serve questa voce", whyWhat: "Cosa fa",
     actKill: "Chiudi", actKeep: "Tieni aperto", actBench: "Bench", actReset: "reset",
     clsKill: "Chiudi", clsCond: "Condizionale", clsKeep: "Tieni aperto", clsBench: "Chiudi per Bench", clsManaged: "Gestito", clsNew: "Nuovo",
     svcLabel: "servizi da fermare:", svcLabelBench: "servizi (bench):",
@@ -150,7 +150,7 @@ const I18N = {
     fOverlay: "Keep NVIDIA Overlay open", fHermes: "Keep Hermes open", fEdge: "Keep Edge open",
     fSteam: "Close Steam", fStream: "Keep Apollo/Sunshine open", fDocker: "Close Docker Desktop", fWsl: "Shut down WSL", fLogCmd: "Log full command line (secrets masked)",
     searchPh: "Search process...", refresh: "Refresh",
-    colName: "Name", colClass: "Class", colProc: "Proc", colMb: "RAM (MB)", tipColMb: "Total RAM used by this program", tipColMbSvc: "RAM of the process hosting the service", tipSvcShared: "Shared process (e.g. svchost): RAM is for the whole process", fltAll: "All classes", tipProgFilter: "Filter processes by class", tipSortName: "Sort by name", tipSortClass: "Sort by class", tipSortCount: "Sort by process count", tipSortPath: "Sort by path", tipSortDisplay: "Sort by description", tipSortState: "Sort by state", tipSortRule: "Sort by rule", fltSvcAll: "All services", tipSvcFilter: "Filter services by state or rule", svcFltToStop: "To stop", svcFltBench: "Bench only", colPath: "Path", colAction: "Rule",
+    colName: "Name", colClass: "Class", colProc: "Proc", colMb: "RAM (MB)", tipColMb: "Total RAM used by this program", tipColMbSvc: "RAM of the process hosting the service", tipSvcShared: "Shared process (e.g. svchost): RAM is for the whole process", fltAll: "All classes", tipProgFilter: "Filter processes by class", tipSortName: "Sort by name", tipSortClass: "Sort by class", tipSortCount: "Sort by process count", tipSortPath: "Sort by path", tipSortDisplay: "Sort by description", tipSortState: "Sort by state", tipSortRule: "Sort by rule", fltSvcAll: "All services", tipSvcFilter: "Filter services by state or rule", svcFltToStop: "To stop", svcFltBench: "Bench only", colPath: "Path", colAction: "Rule", colWhat: "What it does", tipSortWhat: "Sort by what it does", tipColWhat: "Plain explanation: what this item is for", whyWhat: "What it does",
     actKill: "Close", actKeep: "Keep open", actBench: "Bench", actReset: "reset",
     clsKill: "Close", clsCond: "Conditional", clsKeep: "Keep open", clsBench: "Close for Bench", clsManaged: "Managed", clsNew: "New",
     svcLabel: "services to stop:", svcLabelBench: "services (bench):",
@@ -325,6 +325,7 @@ function renderWhy() {
     <ul class="why-list">
       <li><span class="why-k">${tr("whyClass")}:</span> ${badgeFor(r)}</li>
       <li><span class="why-k">${tr("whyReason")}:</span> ${reason}</li>
+      ${descOf(r) ? `<li><span class="why-k">${tr("whyWhat")}:</span> ${escHtml(descOf(r))}</li>` : ""}
     </ul>
     <div class="why-live ${live.bad ? "bad" : ""}"><b>${tr("whyLive")}:</b> ${escHtml(live.text)}</div>`;
 }
@@ -352,7 +353,18 @@ async function openPreview(mode) {
 function renderPreview() {
   if (!prevState) return;
   const { mode, p } = prevState;
-  const row = (it) => `<label class="prev-row"><input type="checkbox" checked data-excl="${escHtml(it.name)}" /><span class="nm">${escHtml(it.name)}${it.count > 1 ? " ×" + it.count : ""}</span><span class="mb">${it.mb ? it.mb + " MB" : ""}</span></label>`;
+  const findDesc = (name) => {
+    const k = (name || "").toLowerCase();
+    const rr = (rows || []).find(x => x.name.toLowerCase() === k);
+    if (rr) return descOf(rr);
+    const ss = (svcRows || []).find(x => x.name.toLowerCase() === k);
+    if (ss) return svcDescOf(ss);
+    return "";
+  };
+  const row = (it) => {
+    const d = findDesc(it.name);
+    return `<label class="prev-row"${d ? ` title="${escHtml(d)}"` : ""}><input type="checkbox" checked data-excl="${escHtml(it.name)}" /><span class="nm">${escHtml(it.name)}${it.count > 1 ? " ×" + it.count : ""}</span><span class="mb">${it.mb ? it.mb + " MB" : ""}</span></label>`;
+  };
   const parts = [];
   parts.push(`<div class="prev-group"><h3>${tr("prevApps")} — ${p.apps.length}</h3>${p.apps.length ? p.apps.map(row).join("") : `<div class="prev-none">${tr("prevNone")}</div>`}</div>`);
   const extra = [];
@@ -635,16 +647,21 @@ function bindSort(tableSel, st, rerender) {
   });
 }
 
+function descOf(r) { return (lang === "en" ? (r.desc_en || r.desc_it) : (r.desc_it || r.desc_en)) || ""; }
+function svcDescOf(r) { return descOf(r) || r.display || ""; }
+
 const PROG_GET = {
   name: r => r.name.toLowerCase(),
   class: r => CLASS_RANK[r.class] ?? 9,
   count: r => r.count,
   mb: r => r.mb,
   path: r => (r.path || "").toLowerCase(),
+  desc: r => descOf(r).toLowerCase(),
 };
 const SVC_GET = {
   name: r => r.name.toLowerCase(),
   display: r => (r.display || "").toLowerCase(),
+  desc: r => svcDescOf(r).toLowerCase(),
   running: r => (r.running ? 1 : 0),
   pid: r => r.pid || 0,
   mb: r => r.mb || 0,
@@ -655,7 +672,7 @@ function renderRows() {
   const q = ($("search").value || "").toLowerCase();
   const clsF = ($("progClass") && $("progClass").value) || "all";
   const tb = $("tbody");
-  let list = rows.filter(r => (!q || r.name.includes(q) || (r.path || "").toLowerCase().includes(q))
+  let list = rows.filter(r => (!q || r.name.includes(q) || (r.path || "").toLowerCase().includes(q) || descOf(r).toLowerCase().includes(q))
     && (clsF === "all" || r.class === clsF));
   list = sortList(list, progSort, PROG_GET);
   paintSort("#progTable", progSort);
@@ -676,6 +693,7 @@ function renderRows() {
       <td class="num">${r.count}</td>
       <td class="num">${r.mb}</td>
       <td class="path" title="${escHtml(r.path || "")}">${escHtml(r.path || "")}</td>
+      <td class="desc" title="${escHtml(descOf(r))}">${escHtml(descOf(r) || "—")}</td>
       <td class="rulecell">${act}</td>
     </tr>`;
   }).join("");
@@ -744,7 +762,7 @@ function renderSvcTable() {
   const tb = $("svcTbody");
   if (!tb) return;
   const flt = ($("svcFilter") && $("svcFilter").value) || "all";
-  let list = svcRows.filter(r => (!q || r.name.toLowerCase().includes(q) || (r.display || "").toLowerCase().includes(q))
+  let list = svcRows.filter(r => (!q || r.name.toLowerCase().includes(q) || (r.display || "").toLowerCase().includes(q) || descOf(r).toLowerCase().includes(q))
     && (flt === "all"
       || (flt === "running" && r.running)
       || (flt === "stopped" && !r.running)
@@ -758,7 +776,7 @@ function renderSvcTable() {
       <td>${r.running ? `<span class="svc-state-run">${tr("svcRunning")}</span>` : `<span class="svc-state-off">${tr("svcStopped")}</span>`}</td>
       <td class="num" title="${tr("tipColSvcPid")}">${r.running && r.pid ? r.pid : "—"}</td>
       <td class="num">${r.running ? `<span title="${r.shared ? tr("tipSvcShared") : tr("tipColMbSvc")}">${Math.round(r.mb || 0)}</span>` : "—"}</td>
-      <td class="path" title="${escHtml(r.display)}">${escHtml(r.display)}</td>
+      <td class="desc" title="${escHtml(r.display)}">${escHtml(svcDescOf(r))}</td>
       <td class="rulecell"><div class="rulebtns">
         <button class="btn small rulebtn ${r.kept ? "" : "on"}" data-svc-act="stop" data-svc="${escHtml(r.name)}" title="${tr("actStopSvcTip")}">${tr("actStopSvc")}</button>
         <button class="btn small rulebtn ${r.kept ? "on" : ""}" data-svc-act="keep" data-svc="${escHtml(r.name)}" title="${tr("actKeepSvcTip")}">${tr("actKeepSvc")}</button>
@@ -938,6 +956,7 @@ einherjar.exe --version</pre>
       <li>Servizi non fermati (<code>svc-skip</code> / <code>svc-fail</code>) = manca l'amministratore → «Riavvia come amministratore».</li>
       <li><b>Apollo / Sunshine</b> che non si chiude: l'host è <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (servizio <code>ApolloService</code>). Gira come SYSTEM, quindi serve l'amministratore; con «Tieni Apollo/Sunshine» spento Einherjar ora li chiude tutti e tre (log <code>kill</code> / <code>svc</code>).</li>
       <li><code>kill-fail</code> nel log: il processo non si è lasciato chiudere (di solito di SYSTEM senza amministratore).</li>
+      <li><b>What it does</b>: both tables (Programs and Services) have a column with a plain-language explanation of each item — built-in descriptions for known programs/services, otherwise the description from the exe&rsquo;s own version info (or the Windows service name). Hover the cell for the full text; search also matches the description. The <code>?</code> panel shows it too.</li>
       <li><b>Streaming Guard</b> (Azioni rapide, acceso di default): se un client è collegato ad Apollo/Sunshine (porte 47984–48010 con connessione attiva) il host di streaming e il suo servizio non vengono mai chiusi. In Bench il riepilogo confronta RAM/VRAM libera dopo, processi chiusi e tempo con la corsa Bench precedente (<code>einherjar.exe history</code>).</li>
       <li><b>Anteprima e conferma</b>: Kill/Bench aprono prima un'anteprima con caselle; le voci senza spunta restano attive solo per quella corsa (<code>--exclude a,b</code> da CLI). Il <code>?</code> accanto alla classe spiega il perché; in alto il badge mostra Pronto / Gaming / Bench / Ripristino parziale; <code>Esc</code> chiude le finestre; testo minimo 12 px.</li>
       <li><b>Identità verificata</b>: prima di chiudere, Einherjar ricontrolla creation time ed eseguibile sullo stesso handle con cui termina; un PID riusato viene segnalato come <code>target-changed</code> e lasciato stare.</li>
@@ -1031,6 +1050,7 @@ einherjar.exe --version</pre>
       <li>Services not stopped (<code>svc-skip</code> / <code>svc-fail</code>) = missing administrator → «Restart as administrator».</li>
       <li><b>Apollo / Sunshine</b> not closing: the host is <code>sunshine.exe</code> + <code>sunshinesvc.exe</code> (service <code>ApolloService</code>). It runs as SYSTEM, so it needs administrator; with «Keep Apollo/Sunshine» off Einherjar now kills all three (log <code>kill</code> / <code>svc</code>).</li>
       <li><code>kill-fail</code> in the log: the process refused to close (usually SYSTEM-owned without administrator).</li>
+      <li><b>Cosa fa</b>: nelle due tabelle (Programmi e Servizi) una colonna spiega in parole semplici ogni voce — descrizioni integrate per i programmi/servizi noti, altrimenti quella delle risorse di versione dell'exe (o il nome del servizio di Windows). Passa il mouse sulla cella per il testo intero; la ricerca guarda anche la descrizione. C'è anche nel pannello <code>?</code>.</li>
       <li><b>Streaming Guard</b> (Quick actions, on by default): if a streaming client is connected to Apollo/Sunshine (ports 47984–48010 with an established connection), the streaming host and its service are never closed. In Bench the summary compares RAM/VRAM free after, closed processes and time with the previous Bench run (<code>einherjar.exe history</code>).</li>
       <li><b>Preview &amp; confirmation</b>: Kill/Bench first open a preview with tick boxes; unticked items stay open for that run only (<code>--exclude a,b</code> in CLI). <code>? </code> next to a class explains why; the top badge shows Ready / Gaming / Bench / Partial restore; <code>Esc</code> closes dialogs; on-screen text is at least 12 px.</li>
       <li><b>Verified identity</b>: before closing, Einherjar re-checks creation time and executable on the same handle it terminates; a reused PID is reported as <code>target-changed</code> and left alone.</li>

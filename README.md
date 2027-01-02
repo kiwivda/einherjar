@@ -111,6 +111,8 @@ Le tre tavole:
   Advanced ha due linguette: **Programmi** e **Servizi**. Il preset (`preset.rs`) aggiunge programmi
   sicuri (Teams, Skype, Slack, Zoom, Cortana, Dropbox, Solitaire…) e servizi (SysMain, Fax, WpnService…)
   alle liste del motore: nessuno deve flaggare nulla al primo avvio.
+- **Cosa fa** — in Programmi e Servizi una colonna spiega in chiaro ogni voce (dizionario integrato IT/EN o
+  descrizione dell'exe); tooltip col testo intero, ricerca anche per descrizione.
 - **Advanced** — pannello **Azioni rapide** (5 caselle Mjolnir: martello alto = spento, abbassato = attivo),
   tabella dei processi (Chiudi · Tieni aperto · Gestito · Chiudi per Bench · Nuovo; le condizionali mostrano
   lo stato dato dai chip), filtro per classe, ordinamento cliccando le intestazioni (Nome · Classe · Proc ·

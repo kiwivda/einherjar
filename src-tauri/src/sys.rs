@@ -641,6 +641,60 @@ pub fn service_start(name: &str) -> bool {
 }
 
 // ---------------------------------------------------------------------------
+// Descrizione leggibile di un eseguibile (Risorse di versione, FileDescription)
+// ---------------------------------------------------------------------------
+/// Legge il campo FileDescription dalle risorse di versione dell'exe (es. "Microsoft Edge").
+pub fn file_description(exe: &str) -> Option<String> {
+    use windows_sys::Win32::Storage::FileSystem::*;
+    if exe.is_empty() || !std::path::Path::new(exe).exists() {
+        return None;
+    }
+    unsafe {
+        let path = wide(exe);
+        let mut handle: u32 = 0;
+        let size = GetFileVersionInfoSizeW(path.as_ptr(), &mut handle);
+        if size == 0 {
+            return None;
+        }
+        let mut buf = vec![0u8; size as usize];
+        if GetFileVersionInfoW(path.as_ptr(), 0, size, buf.as_mut_ptr() as *mut _) == 0 {
+            return None;
+        }
+        // elenco traduzioni lingue/codepage
+        let mut trans_ptr: *mut core::ffi::c_void = std::ptr::null_mut();
+        let mut trans_len: u32 = 0;
+        let mut lang = 0x0409u16; // en-US di riserva
+        let mut cp = 0x04b0u16; // Unicode
+        let q = wide("\\VarFileInfo\\Translation");
+        if VerQueryValueW(buf.as_ptr() as *const _, q.as_ptr(), &mut trans_ptr, &mut trans_len) != 0
+            && trans_ptr.is_null() == false
+            && trans_len >= 4
+        {
+            let p = trans_ptr as *const u16;
+            let vals = std::slice::from_raw_parts(p, (trans_len / 2) as usize);
+            lang = vals[0];
+            cp = vals[1];
+        }
+        let key = wide(&format!("\\StringFileInfo\\{:04x}{:04x}\\FileDescription", lang, cp));
+        let mut ptr: *mut core::ffi::c_void = std::ptr::null_mut();
+        let mut len: u32 = 0;
+        if VerQueryValueW(buf.as_ptr() as *const _, key.as_ptr(), &mut ptr, &mut len) == 0
+            || ptr.is_null()
+            || len == 0
+        {
+            return None;
+        }
+        // stringa UTF-16 terminata da 0 (len e' in WCHAR)
+        let s = to_string_wide(ptr as *const u16).trim().to_string();
+        if s.is_empty() {
+            None
+        } else {
+            Some(s)
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Metriche: VRAM (nvidia-smi) e connessioni TCP (netstat)
 // ---------------------------------------------------------------------------
 /// Memoria della GPU NVIDIA in MB: (totale, usata, libera). None se nvidia-smi non risponde.

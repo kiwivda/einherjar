@@ -696,6 +696,9 @@ pub struct ClassRow {
     pub count: u32,
     pub mb: u64,
     pub path: String,
+    /// «cosa fa» in chiaro (IT / EN): dizionario integrato, altrimenti descrizione dell'exe
+    pub desc_it: String,
+    pub desc_en: String,
 }
 
 // ---------------------------------------------------------------------------
@@ -789,6 +792,17 @@ pub fn classify(flags: &Flags, cfg: &Config) -> Vec<ClassRow> {
     group_rows(&snap, sys::current_session(), flags, cfg)
 }
 
+/// Descrizione «cosa fa» di un programma: dizionario integrato, altrimenti risorse di versione dell'exe.
+pub fn program_desc(name: &str, path: &str) -> (String, String) {
+    if let Some((it, en)) = crate::desc::program(name) {
+        return (it.to_string(), en.to_string());
+    }
+    match sys::file_description(path) {
+        Some(d) => (d.clone(), d),
+        None => (String::new(), String::new()),
+    }
+}
+
 fn group_rows(snap: &[ProcInfo], session: u32, flags: &Flags, cfg: &Config) -> Vec<ClassRow> {
     let mut map: HashMap<String, (u32, f64, String)> = HashMap::new();
     for p in snap.iter().filter(|p| p.session == session) {
@@ -803,7 +817,8 @@ fn group_rows(snap: &[ProcInfo], session: u32, flags: &Flags, cfg: &Config) -> V
         .into_iter()
         .map(|(name, (count, mb, path))| {
             let (class, reason) = classify_one(&name, flags, cfg);
-            ClassRow { name, class, reason: reason.to_string(), count, mb: mb.round() as u64, path }
+            let (desc_it, desc_en) = program_desc(&name, &path);
+            ClassRow { name, class, reason: reason.to_string(), count, mb: mb.round() as u64, path, desc_it, desc_en }
         })
         .collect();
     rows.sort_by(|a, b| b.mb.cmp(&a.mb));
@@ -851,6 +866,9 @@ pub struct SvcRow {
     pub pid: u32,
     pub mb: f64,
     pub shared: bool,
+    /// «cosa fa» in chiaro (IT / EN) dal dizionario integrato; vuoto = nessuna voce
+    pub desc_it: String,
+    pub desc_en: String,
 }
 
 pub fn service_rows(cfg: &Config) -> Vec<SvcRow> {
@@ -879,6 +897,13 @@ pub fn service_rows(cfg: &Config) -> Vec<SvcRow> {
             continue;
         }
         let mb = if s.running { *mem_by_pid.get(&s.pid).unwrap_or(&0.0) } else { 0.0 };
+        let (desc_it, desc_en) = match crate::desc::service(&s.name) {
+            Some((it, en)) => (it.to_string(), en.to_string()),
+            None => match crate::desc::service(&s.display) {
+                Some((it, en)) => (it.to_string(), en.to_string()),
+                None => (String::new(), String::new()),
+            },
+        };
         out.push(SvcRow {
             name: s.name.clone(),
             display: s.display.clone(),
@@ -888,6 +913,8 @@ pub fn service_rows(cfg: &Config) -> Vec<SvcRow> {
             pid: s.pid,
             mb,
             shared: count_by_pid.get(&s.pid).copied().unwrap_or(0) > 1,
+            desc_it,
+            desc_en,
         });
     }
     out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
@@ -2353,6 +2380,28 @@ fn set_file_mtime(p: &Path) -> std::io::Result<()> {
         assert_eq!(kill_effect(&NotFound), KillEffect::Gone);
         assert_eq!(kill_effect(&AccessDenied), KillEffect::Failed("access-denied"));
         assert_eq!(kill_effect(&Failed), KillEffect::Failed("failed"));
+    }
+
+
+    #[test]
+    fn descrizioni_in_chiaro() {
+        // programmi noti
+        assert!(crate::desc::program("msedge").is_some());
+        assert!(crate::desc::program("MSEDGE.EXE").is_some());
+        assert!(crate::desc::program("telegram").is_some());
+        assert!(crate::desc::program("programma-inventato-xyz").is_none());
+        // servizi noti (nome breve e nome visualizzato)
+        assert!(crate::desc::service("DiagTrack").is_some());
+        assert!(crate::desc::service("SysMain").is_some());
+        assert!(crate::desc::service("AQ").is_none());
+        assert!(crate::desc::service("Aqua Computer Service").is_some());
+        assert!(crate::desc::service("wpnusersvc*").is_some());
+        // fallback exe: un eseguibile di sistema ha una descrizione nelle risorse di versione
+        let d = sys::file_description("C:\\Windows\\System32\\dwm.exe");
+        assert!(d.is_some() && !d.unwrap().is_empty(), "FileDescription di dwm.exe");
+        // nome ignoto + exe inesistente: nessuna descrizione, nessun panico
+        let (it, en) = program_desc("programma-inventato-xyz", "C:\\inesistente\\evil.exe");
+        assert!(it.is_empty() && en.is_empty());
     }
 
 }

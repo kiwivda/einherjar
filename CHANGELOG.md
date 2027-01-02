@@ -8,6 +8,17 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [1.1.0] — 2027-01-02
+
+- **«Cosa fa»**: nuova colonna in entrambe le tabelle di Advanced (Programmi e Servizi) con la spiegazione in chiaro
+  della voce. `desc.rs`: dizionario IT/EN integrato (programmi delle liste, strumenti di misura, processi di sistema,
+  servizi di Windows) con prefissi per i nomi per utente (`cbdhsvc_105d64` → appunti); fallback per i programmi sulla
+  descrizione dell'exe dalle risorse di versione (`sys::file_description` via `GetFileVersionInfo*`), per i servizi sul
+  nome visualizzato di Windows. Nel pannello «?» riga «Cosa fa»; tooltip nella tabella e nell'anteprima; la ricerca
+  guarda anche la descrizione; colonne Percorso/Cosa fa ridimensionate (max 230/320 px) così le 7 colonne entrano nella
+  finestra senza scorrimento. IT/EN. Copertura misurata su questo PC: 91/91 programmi, 87/87 servizi.
+- Test: 26 unitari (+ `descrizioni_in_chiaro`).
+
 ## [1.0.3] — 2027-01-02
 
 - **«Già chiusi» non è più un fallimento**: `terminate_verified` che risponde `NotFound` (processo sparito tra la lettura e
