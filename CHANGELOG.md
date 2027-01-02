@@ -8,6 +8,15 @@
 
 Formato: [SemVer](https://semver.org/lang/it/) — tag git `vX.Y.Z`.
 
+## [1.0.3] — 2027-01-02
+
+- **«Già chiusi» non è più un fallimento**: `terminate_verified` che risponde `NotFound` (processo sparito tra la lettura e
+  l'azione: Edge che si chiude da solo, Docker Desktop dopo `--quit`) ora produce `kill-gone` e il contatore `Summary.gone`,
+  invece di `kill-fail`/`failed`. Nella corsa reale del 02/01 erano 12 su 111 chiusure (10 msedge, docker desktop, docker):
+  il riepilogo mostrava «Falliti 12» e il pulsante Riprova a sproposito. Ora: Falliti 0 · Già chiusi 12.
+- `kill_effect()` (enum `KillEffect`) mappa gli esiti in un punto solo; test `esito_kill_not_found_non_e_fallimento` (25 test).
+- CLI: riga riepilogo con «già chiusi: N»; UI: contatore «Già chiusi» (IT/EN).
+
 ## [1.0.2] — 2027-01-01
 
 - Finestra principale: dimensione di apertura predefinita **1299×1119** — Tauri 2 applica `width`/`height` di

@@ -112,7 +112,7 @@ const I18N = {
     "code_already-running": "già in esecuzione", "code_docker-missing": "non installato",
     code_empty: "percorso vuoto", "code_too-long": "percorso troppo lungo", "code_not-absolute": "percorso non assoluto", "code_not-exe": "non è un eseguibile",
     "code_temp-dir": "cartella temporanea", "code_system-dir": "cartella di sistema", code_hermes: "Hermes (gestito a parte)", "code_no-restart": "escluso dal ripristino", code_missing: "file non trovato",
-    resFailedL: "Falliti", resChangedL: "PID cambiati", resExcludedL: "Esclusi", resSvcFailL: "Servizi non fermati", resRetry: "Riprova", resSkippedL: "Saltate",
+    resFailedL: "Falliti", resGoneL: "Già chiusi", resChangedL: "PID cambiati", resExcludedL: "Esclusi", resSvcFailL: "Servizi non fermati", resRetry: "Riprova", resSkippedL: "Saltate",
     resRetryTip: "Riesegue la stessa modalità con le regole attuali", resPartialShort: "PARZIALE",
     fGuard: "Streaming Guard", tipFGuard: "Se c'è un client collegato allo streaming (Apollo/Sunshine), non chiude il host di streaming",
     resVram: "VRAM libera", resGuardOn: "Streaming Guard attivo: host di streaming lasciato aperto (client collegato).",
@@ -231,7 +231,7 @@ const I18N = {
     "code_already-running": "already running", "code_docker-missing": "not installed",
     code_empty: "empty path", "code_too-long": "path too long", "code_not-absolute": "relative path", "code_not-exe": "not an executable",
     "code_temp-dir": "temp folder", "code_system-dir": "system folder", code_hermes: "Hermes (handled separately)", "code_no-restart": "excluded from restore", code_missing: "file not found",
-    resFailedL: "Failed", resChangedL: "PID changed", resExcludedL: "Excluded", resSvcFailL: "Services not stopped", resRetry: "Retry", resSkippedL: "Skipped",
+    resFailedL: "Failed", resGoneL: "Already closed", resChangedL: "PID changed", resExcludedL: "Excluded", resSvcFailL: "Services not stopped", resRetry: "Retry", resSkippedL: "Skipped",
     resRetryTip: "Runs the same mode again with current rules", resPartialShort: "PARTIAL",
     fGuard: "Streaming Guard", tipFGuard: "If a streaming client is connected (Apollo/Sunshine), the streaming host is never closed",
     resVram: "Free VRAM", resGuardOn: "Streaming Guard active: streaming host left open (client connected).",
@@ -1276,7 +1276,7 @@ function renderResult() {
       ${s.admin === false && !s.dry_run ? `<div class="wide warnline">${tr("resNoAdmin")}</div>` : ""}
       ${s.mode === "bench" ? renderBenchCompare(s) : ""}
       <div class="res-actions">
-        <span class="wide" style="flex:1;text-align:left">${tr("resFailedL")}: ${s.failed || 0} · ${tr("resChangedL")}: ${s.changed || 0} · ${tr("resExcludedL")}: ${s.excluded || 0} · ${tr("resSvcFailL")}: ${s.svc_failed || 0}</span>
+        <span class="wide" style="flex:1;text-align:left">${tr("resFailedL")}: ${s.failed || 0} · ${tr("resGoneL")}: ${s.gone || 0} · ${tr("resChangedL")}: ${s.changed || 0} · ${tr("resExcludedL")}: ${s.excluded || 0} · ${tr("resSvcFailL")}: ${s.svc_failed || 0}</span>
         ${(s.failed || s.changed) ? `<button id="resRetry" class="btn small" title="${tr("resRetryTip")}">${tr("resRetry")}</button>` : ""}
       </div>`;
   } else {

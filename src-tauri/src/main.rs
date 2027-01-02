@@ -373,11 +373,11 @@ fn cli_run(mode: Mode, args: &[String]) -> i32 {
             String::new()
         };
         con_print(&format!(
-            "\n== {} {} ==\nProcessi: {} -> {}\nRAM libera: {} -> {} MB\n{}Chiusi: {} processi (~{} MB), servizi fermati: {} (falliti {})\nFalliti: {} · cambiati: {} · esclusi: {}{}\nTempo: {}s\nLog: {}\n",
+            "\n== {} {} ==\nProcessi: {} -> {}\nRAM libera: {} -> {} MB\n{}Chiusi: {} processi (~{} MB), servizi fermati: {} (falliti {})\nFalliti: {} · già chiusi: {} · cambiati: {} · esclusi: {}{}\nTempo: {}s\nLog: {}\n",
             if dry { "DRY-RUN" } else { "ESEGUITO" },
             if mode == Mode::Bench { "bench" } else { "gaming" },
             s.before_count, s.after_count, s.before_free_mb, s.after_free_mb, vram, s.killed, s.freed_mb, s.services, s.svc_failed,
-            s.failed, s.changed, s.excluded, if s.stream_guard { " · Streaming Guard attivo" } else { "" }, s.elapsed_s, s.log_path
+            s.failed, s.gone, s.changed, s.excluded, if s.stream_guard { " · Streaming Guard attivo" } else { "" }, s.elapsed_s, s.log_path
         ));
     }
     0

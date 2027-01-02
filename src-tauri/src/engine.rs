@@ -1070,8 +1070,28 @@ pub struct Runner<'a> {
     pub failed: u32,
     pub excluded: u32,
     pub svc_failed: u32,
+    /// processi gia' chiusi da soli tra la lettura e l'azione (non sono fallimenti)
+    pub gone: u32,
     /// Streaming Guard attivo: il host di streaming non si tocca
     pub guard: bool,
+}
+
+/// Effetto di un esito di terminate_verified sul riepilogo.
+#[derive(Debug, PartialEq, Eq)]
+pub enum KillEffect {
+    Closed,
+    Changed,
+    /// gia' sparito tra lettura e azione: chiuso, non fallito
+    Gone,
+    Failed(&'static str),
+}
+pub fn kill_effect(o: &sys::KillOutcome) -> KillEffect {
+    match o {
+        sys::KillOutcome::Killed => KillEffect::Closed,
+        sys::KillOutcome::TargetChanged => KillEffect::Changed,
+        sys::KillOutcome::NotFound => KillEffect::Gone,
+        other => KillEffect::Failed(other.code()),
+    }
 }
 
 impl<'a> Runner<'a> {
@@ -1209,6 +1229,7 @@ impl<'a> Runner<'a> {
         }
         let mut ok = false;
         let mut changed = false;
+        let mut gone = false;
         if mode == "graceful" {
             match sys::close_main_window_verified(p.pid, p.created, &p.exe) {
                 sys::CloseOutcome::Posted => {
@@ -1228,13 +1249,21 @@ impl<'a> Runner<'a> {
             }
         }
         if !ok && !changed {
-            match sys::terminate_verified(p.pid, p.created, &p.exe) {
-                sys::KillOutcome::Killed => ok = true,
-                sys::KillOutcome::TargetChanged => changed = true,
-                other => {
+            match kill_effect(&sys::terminate_verified(p.pid, p.created, &p.exe)) {
+                KillEffect::Closed => ok = true,
+                KillEffect::Changed => changed = true,
+                // il processo e' sparito tra la lettura e l'azione: chiuso, non fallito
+                KillEffect::Gone => {
+                    gone = true;
+                    self.gone += 1;
+                    self.log.push(serde_json::json!({
+                        "t":"kill-gone","name":p.name,"pid":p.pid,"mode":mode
+                    }));
+                }
+                KillEffect::Failed(code) => {
                     self.failed += 1;
                     self.log.push(serde_json::json!({
-                        "t":"kill-fail","name":p.name,"pid":p.pid,"mode":mode,"reason":other.code()
+                        "t":"kill-fail","name":p.name,"pid":p.pid,"mode":mode,"reason":code
                     }));
                 }
             }
@@ -1251,6 +1280,7 @@ impl<'a> Runner<'a> {
             self.killed = self.killed.saturating_sub(1);
             self.freed_mb -= p.mem_mb;
         }
+        let _ = gone;
         ok
     }
 
@@ -1609,6 +1639,8 @@ pub struct Summary {
     pub excluded: u32,
     /// servizi che non si sono fermati
     pub svc_failed: u32,
+    /// processi gia' chiusi da soli tra la lettura e l'azione (non sono fallimenti)
+    pub gone: u32,
     /// Streaming Guard attivo durante la corsa (host di streaming protetto)
     pub stream_guard: bool,
     /// VRAM della GPU in MB (0 se nvidia-smi non disponibile)
@@ -1658,6 +1690,7 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, exclude: &[St
         failed: 0,
         excluded: 0,
         svc_failed: 0,
+        gone: 0,
         guard,
     };
     let is_admin = sys::is_admin();
@@ -1749,6 +1782,7 @@ pub fn run(mode: Mode, flags: &Flags, cfg: &Config, dry_run: bool, exclude: &[St
         failed: r.failed,
         excluded: r.excluded,
         svc_failed: r.svc_failed,
+        gone: r.gone,
         stream_guard: guard,
         vram_total_mb: vram0.map(|v| v.0).unwrap_or(0),
         vram_free_before_mb: vram0.map(|v| v.2).unwrap_or(0),
@@ -2307,6 +2341,18 @@ fn set_file_mtime(p: &Path) -> std::io::Result<()> {
         assert_eq!(v.last().unwrap().killed, 39);
         // vuoto resta vuoto
         assert!(trim_bench_history(Vec::new()).is_empty());
+    }
+
+
+    #[test]
+    fn esito_kill_not_found_non_e_fallimento() {
+        // contratto: un processo gia' sparito (NotFound) e' "chiuso", non un fallimento
+        use sys::KillOutcome::*;
+        assert_eq!(kill_effect(&Killed), KillEffect::Closed);
+        assert_eq!(kill_effect(&TargetChanged), KillEffect::Changed);
+        assert_eq!(kill_effect(&NotFound), KillEffect::Gone);
+        assert_eq!(kill_effect(&AccessDenied), KillEffect::Failed("access-denied"));
+        assert_eq!(kill_effect(&Failed), KillEffect::Failed("failed"));
     }
 
 }

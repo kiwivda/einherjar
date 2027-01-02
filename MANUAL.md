@@ -262,7 +262,7 @@ Regole per i nomi: minuscolo, **senza `.exe`** (es. `obs64`, `spotify`, `nvidia 
 
 - `%APPDATA%\Einherjar\state.json` — ripristino in sospeso: `active`, `since`, `updated`, `services[]`, `apps[{name, path, cmd}]`, `docker`, `wsl`, `hermes{killed, desktop_path, gateway}`, `bench`. Serve perché due run di fila o un run interrotto non facciano perdere i servizi fermi del primo.
 - `%LOCALAPPDATA%\Einherjar\logs\`
-  - `run-*.jsonl` (anche `dryrun-*.jsonl`) — un JSON per riga: `header`, `docker`, `wsl`, `hermes`, `kill`, `skip-deny`, `skip-self`, `svc`, `svc-fail`, `summary`;
+  - `run-*.jsonl` (anche `dryrun-*.jsonl`) — un JSON per riga: `header`, `stream-guard`, `docker`, `wsl`, `hermes`, `kill`, `kill-fail` (con `reason`), `kill-gone` (già chiuso, non un errore), `target-changed`, `skip-deny`, `skip-self`, `skip-bench`, `skip-excluded`, `skip-guard`, `svc`, `svc-result` (con `outcome`), `svc-fail` (con `reason`), `svc-keep`, `summary`;
   - `restore-*.jsonl` — esito del ripristino (servizi, app, errori);
   - `selftest.json` — ultimo `--selftest` (admin, processi, RAM, `flags_present`, versione).
 
@@ -279,6 +279,7 @@ Regole per i nomi: minuscolo, **senza `.exe`** (es. `obs64`, `spotify`, `nvidia 
 | Sintomo | Causa / rimedio |
 |---|---|
 | I servizi non vengono fermati (`svc-fail` nel log) | manca l'amministratore: «Riavvia come amministratore» |
+| Il riepilogo diceva «Falliti 12» ma erano app già chiuse da sole | dalla 1.0.3 sono contate in «Già chiusi» (`kill-gone`), non tra i falliti |
 | `fdPHost`, `RmSvc` restano fermi/lì | hanno dipendenze attive: succede anche con lo script PowerShell, innocuo |
 | Restano ~230 processi invece di 100 | ~150 sono di sistema (sessione 0) e non si toccano; Hermes tenuto (`keep_hermes`) aggiunge ~45 processi |
 | Il Ripristino non riapre un'app | controlla `restore-*.jsonl`: app avviate con comando vuoto o in `NO_RESTART` non si riaprono |
